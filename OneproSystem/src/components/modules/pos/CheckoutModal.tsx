@@ -1,0 +1,294 @@
+import { useState, useEffect } from 'react'
+import { CreditCard, Plus, Trash2 } from 'lucide-react'
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogFooter,
+} from '@/components/ui/Dialog'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select'
+import { supabase } from '@/lib/supabase'
+import { useCartStore } from '@/store/cartStore'
+import { useAuthStore } from '@/store/authStore'
+import { formatCurrency } from '@/lib/utils'
+import type { GlobalVar, PaymentItem } from '@/lib/types'
+
+interface CheckoutModalProps {
+    open: boolean
+    onClose: () => void
+    clientId: string | null
+    storeId: string | null
+    onSuccess: (orderId: string) => void
+}
+
+export default function CheckoutModal({
+    open,
+    onClose,
+    clientId,
+    storeId,
+    onSuccess,
+}: CheckoutModalProps) {
+    const [paymentMethods, setPaymentMethods] = useState<GlobalVar[]>([])
+    const [payments, setPayments] = useState<PaymentItem[]>([])
+    const [currentPayment, setCurrentPayment] = useState({ method: '', amount: 0 })
+    const [loading, setLoading] = useState(false)
+
+    const { items, getCartTotal, clearCart } = useCartStore()
+    const user = useAuthStore((state) => state.user)
+    const cartTotal = getCartTotal()
+
+    useEffect(() => {
+        if (open) {
+            loadPaymentMethods()
+        }
+    }, [open])
+
+    const loadPaymentMethods = async () => {
+        const { data, error } = await supabase
+            .from('global_vars')
+            .select('*')
+            .eq('category', 'payment_methods')
+            .eq('is_active', true)
+            .order('label')
+
+        if (!error && data) {
+            setPaymentMethods(data)
+        }
+    }
+
+    const addPayment = () => {
+        if (!currentPayment.method || currentPayment.amount <= 0) return
+
+        setPayments([...payments, currentPayment])
+        setCurrentPayment({ method: '', amount: 0 })
+    }
+
+    const removePayment = (index: number) => {
+        setPayments(payments.filter((_, i) => i !== index))
+    }
+
+    const getPaymentTotal = () => {
+        return payments.reduce((sum, p) => sum + p.amount, 0)
+    }
+
+    const handleCheckout = async () => {
+        if (!clientId || !storeId || !user) return
+        if (getPaymentTotal() !== cartTotal) {
+            alert('El total de pagos debe coincidir con el total del carrito')
+            return
+        }
+
+        setLoading(true)
+
+        try {
+            // Create order
+            const { data: order, error: orderError } = await supabase
+                .from('orders')
+                .insert({
+                    client_id: clientId,
+                    store_id: storeId,
+                    seller_id: user.id,
+                    status: 'created',
+                    subtotal: cartTotal,
+                    discount_amount: 0,
+                    tax_amount: 0,
+                    total: cartTotal,
+                })
+                .select()
+                .single()
+
+            if (orderError) throw orderError
+
+            // Create order items
+            const orderItems = items.map((item) => ({
+                order_id: order.id,
+                variant_id: item.variant_id,
+                design_id: item.design_id || null,
+                quantity: item.quantity,
+                list_price: item.list_price,
+                discount_percent: item.discount_percent,
+                final_price: item.final_price,
+                line_total: item.line_total,
+            }))
+
+            const { error: itemsError } = await supabase.from('order_items').insert(orderItems)
+            if (itemsError) throw itemsError
+
+            // Create payments
+            const paymentRecords = payments.map((payment) => ({
+                order_id: order.id,
+                payment_method: payment.method,
+                amount: payment.amount,
+            }))
+
+            const { error: paymentsError } = await supabase.from('payments').insert(paymentRecords)
+            if (paymentsError) throw paymentsError
+
+            // Update inventory
+            for (const item of items) {
+                const { data: variant } = await supabase
+                    .from('product_variants')
+                    .select('stock_quantity')
+                    .eq('id', item.variant_id)
+                    .single()
+
+                if (variant) {
+                    const newStock = variant.stock_quantity - item.quantity
+
+                    await supabase
+                        .from('product_variants')
+                        .update({ stock_quantity: newStock })
+                        .eq('id', item.variant_id)
+
+                    await supabase.from('inventory_movements').insert({
+                        variant_id: item.variant_id,
+                        movement_type: 'out',
+                        quantity: -item.quantity,
+                        reason: 'Sale',
+                        reference_type: 'order',
+                        reference_id: order.id,
+                        stock_before: variant.stock_quantity,
+                        stock_after: newStock,
+                        created_by: user.id,
+                    })
+                }
+            }
+
+            clearCart()
+            onSuccess(order.id)
+            onClose()
+        } catch (error) {
+            console.error('Checkout error:', error)
+            alert('Error al procesar la venta')
+        } finally {
+            setLoading(false)
+        }
+    }
+
+    const paymentTotal = getPaymentTotal()
+    const remaining = cartTotal - paymentTotal
+
+    return (
+        <Dialog open={open} onOpenChange={onClose}>
+            <DialogContent className="max-w-2xl">
+                <DialogHeader>
+                    <DialogTitle>Procesar Pago</DialogTitle>
+                </DialogHeader>
+
+                <div className="space-y-4">
+                    {/* Summary */}
+                    <div className="p-4 bg-slate-50 rounded-[0.75rem]">
+                        <div className="flex justify-between items-center">
+                            <span className="font-medium">Total de la venta:</span>
+                            <span className="text-2xl font-bold text-primary">{formatCurrency(cartTotal)}</span>
+                        </div>
+                    </div>
+
+                    {/* Payment Methods */}
+                    <div className="space-y-3">
+                        <h3 className="font-medium text-slate-900">Métodos de Pago</h3>
+
+                        {/* Existing Payments */}
+                        {payments.map((payment, index) => {
+                            const method = paymentMethods.find((m) => m.id === payment.method)
+                            return (
+                                <div
+                                    key={index}
+                                    className="flex items-center justify-between p-3 bg-green-50 border border-green-200 rounded-[0.75rem]"
+                                >
+                                    <div>
+                                        <p className="font-medium text-slate-900">{method?.label}</p>
+                                        <p className="text-sm text-slate-600">{formatCurrency(payment.amount)}</p>
+                                    </div>
+                                    <Button variant="ghost" size="icon" onClick={() => removePayment(index)}>
+                                        <Trash2 className="w-4 h-4 text-destructive" />
+                                    </Button>
+                                </div>
+                            )
+                        })}
+
+                        {/* Add Payment */}
+                        {remaining > 0 && (
+                            <div className="flex gap-2">
+                                <Select
+                                    value={currentPayment.method}
+                                    onValueChange={(value) => setCurrentPayment({ ...currentPayment, method: value })}
+                                >
+                                    <SelectTrigger className="flex-1">
+                                        <SelectValue placeholder="Método de pago" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {paymentMethods.map((method) => (
+                                            <SelectItem key={method.id} value={method.id}>
+                                                {method.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+
+                                <Input
+                                    type="number"
+                                    step="100"
+                                    min="0"
+                                    placeholder="Monto"
+                                    value={currentPayment.amount || ''}
+                                    onChange={(e) =>
+                                        setCurrentPayment({
+                                            ...currentPayment,
+                                            amount: parseFloat(e.target.value) || 0,
+                                        })
+                                    }
+                                    className="w-32"
+                                />
+
+                                <Button variant="outline" size="icon" onClick={addPayment}>
+                                    <Plus className="w-4 h-4" />
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Payment Summary */}
+                    <div className="p-4 border border-border rounded-[0.75rem] space-y-2">
+                        <div className="flex justify-between text-sm">
+                            <span>Total pagado:</span>
+                            <span className="font-medium">{formatCurrency(paymentTotal)}</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                            <span>Restante:</span>
+                            <span
+                                className={`font-medium ${remaining > 0 ? 'text-destructive' : 'text-green-600'
+                                    }`}
+                            >
+                                {formatCurrency(remaining)}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <DialogFooter>
+                    <Button variant="outline" onClick={onClose} disabled={loading}>
+                        Cancelar
+                    </Button>
+                    <Button
+                        onClick={handleCheckout}
+                        disabled={loading || remaining !== 0}
+                        className="min-w-32"
+                    >
+                        {loading ? (
+                            'Procesando...'
+                        ) : (
+                            <>
+                                <CreditCard className="w-4 h-4 mr-2" />
+                                Finalizar Venta
+                            </>
+                        )}
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    )
+}
