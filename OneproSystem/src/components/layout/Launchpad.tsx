@@ -15,7 +15,7 @@ import { useUIStore } from '@/store/uiStore'
 const modules = [
     {
         id: 'pos',
-        name: 'POS & Ventas',
+        name: 'Registo de Ventas',
         description: 'Punto de venta y gestión de pedidos',
         icon: ShoppingCart,
         color: 'from-indigo-500 to-purple-600',
@@ -99,10 +99,10 @@ export default function Launchpad() {
                     className="text-center mb-12"
                 >
                     <h1 className="text-5xl font-bold text-slate-900 mb-4">
-                        OnePro System
+                        TBLCO POS
                     </h1>
                     <p className="text-xl text-slate-600">
-                        ERP & POS para Textiles y Estampados DTF
+                        Gestion de ventas y pedidos
                     </p>
                 </motion.div>
 
