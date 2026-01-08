@@ -22,13 +22,25 @@ export default function ProductSelector() {
 
         const { data, error } = await supabase
             .from('product_variants')
-            .select('*, products(*)')
-            .or(`sku.ilike.%${query}%,products.name.ilike.%${query}%`)
+            .select(`
+        *,
+        products!inner (
+          id,
+          code,
+          name,
+          is_active
+        )
+      `)
             .eq('is_active', true)
+            .eq('products.is_active', true)
+            .or(`sku.ilike.%${query}%,products.name.ilike.%${query}%`)
             .limit(10)
 
         if (!error && data) {
             setResults(data as any)
+        } else {
+            console.error('Product search error:', error)
+            setResults([])
         }
     }
 

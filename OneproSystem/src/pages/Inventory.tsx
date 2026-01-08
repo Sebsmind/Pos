@@ -1,9 +1,35 @@
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { Package, Plus, Upload } from 'lucide-react'
+import { Plus, Upload } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
+import ProductList from '@/components/modules/inventory/ProductList'
+import ProductWizard from '@/components/modules/inventory/ProductWizard'
+import StockControl from '@/components/modules/inventory/StockControl'
 
 export default function InventoryPage() {
+    const [showWizard, setShowWizard] = useState(false)
+    const [refreshTrigger, setRefreshTrigger] = useState(false)
+    const [searchParams, setSearchParams] = useSearchParams()
+
+    const currentView = searchParams.get('view') || 'catalog'
+
+    const handleProductCreated = () => {
+        setRefreshTrigger((prev) => !prev)
+    }
+
+    // Handle URL parameters from Dock sub-menu
+    useEffect(() => {
+        const action = searchParams.get('action')
+
+        if (action === 'create') {
+            setShowWizard(true)
+            // Clear the param
+            setSearchParams({})
+        }
+    }, [searchParams, setSearchParams])
+
     return (
         <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-6 pb-24">
             <motion.div
@@ -13,36 +39,50 @@ export default function InventoryPage() {
             >
                 <div className="flex items-center justify-between mb-6">
                     <div>
-                        <h1 className="text-3xl font-bold text-slate-900">Inventario</h1>
-                        <p className="text-slate-600">Gestión de productos y variantes</p>
+                        <h1 className="text-3xl font-bold text-slate-900">
+                            {currentView === 'kardex' ? 'Kardex & Control de Stock' : 'Inventario'}
+                        </h1>
+                        <p className="text-slate-600">
+                            {currentView === 'kardex'
+                                ? 'Ajustes de inventario y registro de movimientos'
+                                : 'Gestión de productos y variantes'}
+                        </p>
                     </div>
-                    <div className="flex gap-2">
-                        <Button variant="outline">
-                            <Upload className="w-4 h-4 mr-2" />
-                            Importar Excel
-                        </Button>
-                        <Button>
-                            <Plus className="w-4 h-4 mr-2" />
-                            Crear Producto
-                        </Button>
-                    </div>
+                    {currentView === 'catalog' && (
+                        <div className="flex gap-2">
+                            <Button variant="outline">
+                                <Upload className="w-4 h-4 mr-2" />
+                                Importar Excel
+                            </Button>
+                            <Button onClick={() => setShowWizard(true)}>
+                                <Plus className="w-4 h-4 mr-2" />
+                                Crear Producto
+                            </Button>
+                        </div>
+                    )}
                 </div>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Catálogo de Productos</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="flex items-center justify-center h-64 text-slate-400">
-                            <div className="text-center">
-                                <Package className="w-16 h-16 mx-auto mb-4 opacity-50" />
-                                <p className="text-lg">Módulo de inventario</p>
-                                <p className="text-sm">Funcionalidad en desarrollo</p>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
+                {/* Conditional Rendering Based on View */}
+                {currentView === 'kardex' ? (
+                    <StockControl />
+                ) : (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Catálogo de Productos</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <ProductList onRefresh={refreshTrigger} />
+                        </CardContent>
+                    </Card>
+                )}
             </motion.div>
+
+            {/* Product Creation Wizard */}
+            <ProductWizard
+                open={showWizard}
+                onClose={() => setShowWizard(false)}
+                onSuccess={handleProductCreated}
+            />
         </div>
     )
 }
