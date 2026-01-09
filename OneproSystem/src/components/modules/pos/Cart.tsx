@@ -1,13 +1,39 @@
-import { Trash2, Minus, Plus, ShoppingCart } from 'lucide-react'
+import { Trash2, Minus, Plus, ShoppingCart, Palette } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { Badge } from '@/components/ui/Badge'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select'
 import { useCartStore } from '@/store/cartStore'
 import { formatCurrency } from '@/lib/utils'
+import { supabase } from '@/lib/supabase'
+import { useEffect, useState } from 'react'
+
+interface Design {
+    id: string
+    name: string
+    code: string
+}
 
 export default function Cart() {
-    const { items, updateQuantity, updatePrice, updateDiscount, removeItem, getCartTotal } =
+    const { items, updateQuantity, updatePrice, updateDiscount, updateDesign, removeItem, getCartTotal } =
         useCartStore()
+    const [designs, setDesigns] = useState<Design[]>([])
+
+    // Fetch available designs on mount
+    useEffect(() => {
+        const fetchDesigns = async () => {
+            const { data, error } = await supabase
+                .from('design_assets')
+                .select('id, name, code')
+                .eq('is_active', true)
+                .order('name')
+
+            if (!error && data) {
+                setDesigns(data)
+            }
+        }
+        fetchDesigns()
+    }, [])
 
     if (items.length === 0) {
         return (
@@ -55,6 +81,27 @@ export default function Cart() {
                             >
                                 <Trash2 className="w-4 h-4" />
                             </Button>
+                        </div>
+
+                        {/* Design Selector */}
+                        <div className="flex items-center gap-2 mb-2">
+                            <Palette className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <Select
+                                value={item.design_id || 'none'}
+                                onValueChange={(value) => updateDesign(item.variant_id, value === 'none' ? null : value)}
+                            >
+                                <SelectTrigger className="h-8 text-xs flex-1">
+                                    <SelectValue placeholder="Seleccionar diseño" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="none">Sin diseño</SelectItem>
+                                    {designs.map((design) => (
+                                        <SelectItem key={design.id} value={design.id}>
+                                            {design.code} - {design.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         {/* Quantity Controls - Unified Group */}

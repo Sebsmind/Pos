@@ -16,6 +16,7 @@ interface CartState {
     updateQuantity: (variantId: string, quantity: number) => void
     updatePrice: (variantId: string, finalPrice: number) => void
     updateDiscount: (variantId: string, discountPercent: number) => void
+    updateDesign: (variantId: string, designId: string | null) => void
     removeItem: (variantId: string) => void
 
     addPayment: (payment: PaymentItem) => void
@@ -144,6 +145,17 @@ export const useCartStore = create<CartState>((set, get) => ({
                     discountPercent
                 )
                 return { ...item, discount_percent: discountPercent, final_price: finalPrice, line_total: lineTotal }
+            }
+            return item
+        })
+        set({ items: newItems })
+    },
+
+    updateDesign: (variantId, designId) => {
+        const { items } = get()
+        const newItems = items.map((item) => {
+            if (item.variant_id === variantId) {
+                return { ...item, design_id: designId || undefined }
             }
             return item
         })

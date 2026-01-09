@@ -21,6 +21,8 @@ export default function ClientSelector({ selectedClient, onClientSelect }: Clien
         phone: '',
         email: '',
         city: '',
+        address: '',
+        document_id: '',
     })
 
     const handleSearch = async (query: string) => {
@@ -55,7 +57,9 @@ export default function ClientSelector({ selectedClient, onClientSelect }: Clien
                     phone: newClient.phone || null,
                     email: newClient.email || null,
                     city: newClient.city || null,
-                })
+                    address: newClient.address || null,
+                    document_id: newClient.document_id || null,
+                } as any) // Cast to any for schema flexibility
                 .select()
                 .single()
 
@@ -67,7 +71,7 @@ export default function ClientSelector({ selectedClient, onClientSelect }: Clien
                 })
                 onClientSelect(data)
                 setShowCreateDialog(false)
-                setNewClient({ name: '', phone: '', email: '', city: '' })
+                setNewClient({ name: '', phone: '', email: '', city: '', address: '', document_id: '' })
                 setSearch('')
                 setResults([])
             }
@@ -175,6 +179,24 @@ export default function ClientSelector({ selectedClient, onClientSelect }: Clien
                                 value={newClient.city}
                                 onChange={(e) => setNewClient({ ...newClient, city: e.target.value })}
                                 placeholder="Ciudad"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="text-sm font-medium text-slate-700">Dirección de Envío</label>
+                            <Input
+                                value={newClient.address}
+                                onChange={(e) => setNewClient({ ...newClient, address: e.target.value })}
+                                placeholder="Dirección completa"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="text-sm font-medium text-slate-700">Documento (CC/NIT)</label>
+                            <Input
+                                value={newClient.document_id}
+                                onChange={(e) => setNewClient({ ...newClient, document_id: e.target.value })}
+                                placeholder="Número de documento"
                             />
                         </div>
                     </div>

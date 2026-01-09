@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
+import { Textarea } from '@/components/ui/Textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select'
 import { supabase } from '@/lib/supabase'
 import { useCartStore } from '@/store/cartStore'
@@ -35,6 +36,7 @@ export default function CheckoutModal({
     const [paymentMethods, setPaymentMethods] = useState<GlobalVar[]>([])
     const [payments, setPayments] = useState<PaymentItem[]>([])
     const [currentPayment, setCurrentPayment] = useState({ method: '', amount: 0 })
+    const [orderNotes, setOrderNotes] = useState('')
     const [loading, setLoading] = useState(false)
 
     const { items, getCartTotal, clearCart } = useCartStore()
@@ -120,8 +122,9 @@ export default function CheckoutModal({
                     client_id: clientId,
                     total_amount: cartTotal,
                     status: 'completed',
+                    notes: orderNotes || null,
                     // Removed: store_id, seller_id - may not exist in schema
-                })
+                } as any)
                 .select()
                 .single()
 
@@ -131,7 +134,7 @@ export default function CheckoutModal({
             }
             console.log('Order created:', order.id)
 
-            // Step 2: Create order items
+            // Step 2: Create order items with design_id
             console.log('Creating order items...')
             const orderItems = items.map((item) => ({
                 order_id: order.id,
@@ -139,6 +142,7 @@ export default function CheckoutModal({
                 quantity: item.quantity,
                 unit_price: item.final_price,
                 subtotal: item.line_total,
+                design_id: item.design_id || null, // Save design reference
             }))
 
             const { error: itemsError } = await supabase
@@ -314,6 +318,17 @@ export default function CheckoutModal({
                                 </Button>
                             </div>
                         )}
+                    </div>
+
+                    {/* Order Notes */}
+                    <div className="space-y-2">
+                        <label className="text-sm font-medium text-slate-900">Notas del Pedido</label>
+                        <Textarea
+                            value={orderNotes}
+                            onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setOrderNotes(e.target.value)}
+                            placeholder="Observaciones, instrucciones especiales, detalles de producción..."
+                            className="min-h-[80px] resize-none"
+                        />
                     </div>
 
                     {/* Payment Summary */}
