@@ -28,10 +28,10 @@ const dockItems = [
         subMenu: [
             { label: 'Listado', icon: List, path: '/inventory' },
             { label: 'Nuevo Producto', icon: Plus, path: '/inventory?action=create' },
+            { label: 'Diseños', icon: Image, path: '/inventory?view=designs' },
             { label: 'Kardex', icon: Activity, path: '/inventory?view=kardex' },
         ]
     },
-    { id: 'assets', icon: Image, label: 'Diseños', path: '/assets' },
     { id: 'production', icon: Factory, label: 'Producción', path: '/production' },
     { id: 'dispatch', icon: Truck, label: 'Despacho', path: '/dispatch' },
     { id: 'dashboard', icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
