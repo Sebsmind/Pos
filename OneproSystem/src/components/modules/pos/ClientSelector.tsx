@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Search, UserPlus } from 'lucide-react'
+import { toast } from 'sonner'
 import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/Dialog'
 import { supabase } from '@/lib/supabase'
-import { useAuthStore } from '@/store/authStore'
 import type { Client } from '@/lib/types'
 
 interface ClientSelectorProps {
@@ -22,7 +22,6 @@ export default function ClientSelector({ selectedClient, onClientSelect }: Clien
         email: '',
         city: '',
     })
-    const user = useAuthStore((state) => state.user)
 
     const handleSearch = async (query: string) => {
         setSearch(query)
@@ -43,26 +42,38 @@ export default function ClientSelector({ selectedClient, onClientSelect }: Clien
     }
 
     const handleCreateClient = async () => {
-        if (!newClient.name || !user) return
+        if (!newClient.name) {
+            toast.error('El nombre del cliente es obligatorio')
+            return
+        }
 
-        const { data, error } = await supabase
-            .from('clients')
-            .insert({
-                name: newClient.name,
-                phone: newClient.phone,
-                email: newClient.email,
-                city: newClient.city,
-                created_by: user.id,
-            })
-            .select()
-            .single()
+        try {
+            const { data, error } = await supabase
+                .from('clients')
+                .insert({
+                    name: newClient.name,
+                    phone: newClient.phone || null,
+                    email: newClient.email || null,
+                    city: newClient.city || null,
+                })
+                .select()
+                .single()
 
-        if (!error && data) {
-            onClientSelect(data)
-            setShowCreateDialog(false)
-            setNewClient({ name: '', phone: '', email: '', city: '' })
-            setSearch('')
-            setResults([])
+            if (error) throw error
+
+            if (data) {
+                toast.success('Cliente creado exitosamente', {
+                    description: data.name
+                })
+                onClientSelect(data)
+                setShowCreateDialog(false)
+                setNewClient({ name: '', phone: '', email: '', city: '' })
+                setSearch('')
+                setResults([])
+            }
+        } catch (error) {
+            console.error('Error creating client:', error)
+            toast.error('Error al crear el cliente')
         }
     }
 

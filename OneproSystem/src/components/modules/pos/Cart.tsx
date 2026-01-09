@@ -69,10 +69,11 @@ export default function Cart() {
                                 <Input
                                     type="number"
                                     min="1"
-                                    value={item.quantity}
+                                    value={item.quantity || 1}
                                     onChange={(e) =>
                                         updateQuantity(item.variant_id, Math.max(1, parseInt(e.target.value) || 1))
                                     }
+                                    onFocus={(e) => e.target.select()}
                                     className="h-8 w-16 text-center"
                                 />
                                 <Button
@@ -93,14 +94,15 @@ export default function Cart() {
                                 type="number"
                                 step="100"
                                 min="0"
-                                value={item.final_price}
+                                value={item.list_price || 0}
                                 onChange={(e) =>
                                     updatePrice(item.variant_id, Math.max(0, parseFloat(e.target.value) || 0))
                                 }
+                                onFocus={(e) => e.target.select()}
                                 className="h-8 flex-1"
                             />
                             <span className="text-xs text-slate-500">
-                                Lista: {formatCurrency(item.list_price)}
+                                Desc: {item.discount_percent.toFixed(0)}%
                             </span>
                         </div>
 
@@ -112,13 +114,14 @@ export default function Cart() {
                                 step="1"
                                 min="0"
                                 max="100"
-                                value={item.discount_percent}
+                                value={item.discount_percent || 0}
                                 onChange={(e) =>
                                     updateDiscount(
                                         item.variant_id,
                                         Math.max(0, Math.min(100, parseFloat(e.target.value) || 0))
                                     )
                                 }
+                                onFocus={(e) => e.target.select()}
                                 className="h-8 w-24"
                             />
                         </div>
@@ -131,18 +134,19 @@ export default function Cart() {
                             </span>
                         </div>
                     </div>
-                ))}
-            </div>
+                ))
+                }
+            </div >
 
             {/* Cart Total */}
-            <div className="p-4 bg-gradient-to-br from-primary/10 to-accent/10 rounded-[0.75rem] border-2 border-primary/30">
+            < div className="p-4 bg-gradient-to-br from-primary/10 to-accent/10 rounded-[0.75rem] border-2 border-primary/30" >
                 <div className="flex items-center justify-between">
                     <span className="text-lg font-semibold text-slate-900">Total:</span>
                     <span className="text-2xl font-bold text-primary">
                         {formatCurrency(getCartTotal())}
                     </span>
                 </div>
-            </div>
-        </div>
+            </div >
+        </div >
     )
 }

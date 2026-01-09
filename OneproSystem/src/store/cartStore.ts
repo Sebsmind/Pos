@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { toast } from 'sonner'
 import type { CartItem, PaymentItem } from '@/lib/types'
 import { calculateLineTotal, calculateOrderTotals } from '@/lib/utils'
 
@@ -11,7 +12,7 @@ interface CartState {
     setStore: (storeId: string) => void
     setClient: (clientId: string | null) => void
 
-    addItem: (item: Omit<CartItem, 'line_total'>) => void
+    addItem: (item: Omit<CartItem, 'line_total'> & { stock_quantity?: number }) => void
     updateQuantity: (variantId: string, quantity: number) => void
     updatePrice: (variantId: string, finalPrice: number) => void
     updateDiscount: (variantId: string, discountPercent: number) => void
@@ -41,6 +42,17 @@ export const useCartStore = create<CartState>((set, get) => ({
 
         // Check if item already exists
         const existingIndex = items.findIndex((i) => i.variant_id === item.variant_id)
+        const currentInCart = existingIndex >= 0 ? items[existingIndex].quantity : 0
+        const requestedQty = item.quantity
+        const totalNeeded = currentInCart + requestedQty
+
+        // Stock validation
+        if (item.stock_quantity !== undefined && totalNeeded > item.stock_quantity) {
+            toast.error('Stock insuficiente', {
+                description: `Solo hay ${item.stock_quantity} unidades disponibles`
+            })
+            return
+        }
 
         if (existingIndex >= 0) {
             // Update quantity of existing item
@@ -70,6 +82,21 @@ export const useCartStore = create<CartState>((set, get) => ({
 
     updateQuantity: (variantId, quantity) => {
         const { items } = get()
+
+        // Find the item to check stock
+        const targetItem = items.find(i => i.variant_id === variantId)
+        if (!targetItem) return
+
+        // Stock validation - check if we have stock_quantity info
+        // Note: stock_quantity is stored when item is added from ProductSelector
+        const itemStock = (targetItem as any).stock_quantity
+        if (itemStock !== undefined && quantity > itemStock) {
+            toast.error('No puedes agregar más unidades de las disponibles', {
+                description: `Stock máximo: ${itemStock} unidades`
+            })
+            return
+        }
+
         const newItems = items.map((item) => {
             if (item.variant_id === variantId) {
                 const { finalPrice, lineTotal } = calculateLineTotal(
@@ -84,14 +111,22 @@ export const useCartStore = create<CartState>((set, get) => ({
         set({ items: newItems })
     },
 
-    updatePrice: (variantId, finalPrice) => {
+    updatePrice: (variantId, newBasePrice) => {
         const { items } = get()
         const newItems = items.map((item) => {
             if (item.variant_id === variantId) {
-                const lineTotal = finalPrice * item.quantity
-                // Recalculate discount percent based on new price
-                const discountPercent = ((item.list_price - finalPrice) / item.list_price) * 100
-                return { ...item, final_price: finalPrice, discount_percent: discountPercent, line_total: lineTotal }
+                // Update list_price (base price) and recalculate final_price with current discount
+                const { finalPrice, lineTotal } = calculateLineTotal(
+                    item.quantity,
+                    newBasePrice,
+                    item.discount_percent
+                )
+                return {
+                    ...item,
+                    list_price: newBasePrice,
+                    final_price: finalPrice,
+                    line_total: lineTotal
+                }
             }
             return item
         })
@@ -102,6 +137,7 @@ export const useCartStore = create<CartState>((set, get) => ({
         const { items } = get()
         const newItems = items.map((item) => {
             if (item.variant_id === variantId) {
+                // Calculate final price from list price, not from current final_price
                 const { finalPrice, lineTotal } = calculateLineTotal(
                     item.quantity,
                     item.list_price,

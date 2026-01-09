@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
+import { toast } from 'sonner'
 import { ShoppingBag } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card'
@@ -26,7 +27,10 @@ export default function POSPage() {
     }
 
     const handleCheckoutSuccess = (orderId: string) => {
-        alert(`Venta completada! Orden: ${orderId}`)
+        toast.success('Venta completada exitosamente', {
+            description: `Orden #${orderId}`,
+            duration: 5000
+        })
         setSelectedClient(null)
         // Here you could generate PDF pre-invoice
     }
