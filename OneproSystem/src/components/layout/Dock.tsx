@@ -14,22 +14,12 @@ import {
     Plus,
     List,
     Activity,
-    History,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const dockItems = [
     { id: 'home', icon: Home, label: 'Inicio', path: '/' },
-    {
-        id: 'pos',
-        icon: ShoppingCart,
-        label: 'POS',
-        path: '/pos',
-        subMenu: [
-            { label: 'Nueva Venta', icon: Plus, path: '/pos' },
-            { label: 'Historial', icon: History, path: '/pos?view=history' },
-        ]
-    },
+    { id: 'pos', icon: ShoppingCart, label: 'POS', path: '/pos' },
     {
         id: 'inventory',
         icon: Package,

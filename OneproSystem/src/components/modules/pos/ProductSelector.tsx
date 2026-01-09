@@ -111,42 +111,52 @@ export default function ProductSelector() {
                 </div>
             )}
 
+
             {/* Results */}
             {!loading && filteredResults.length > 0 && (
-                <div className="space-y-2 max-h-96 overflow-y-auto custom-scrollbar">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[600px] overflow-y-auto custom-scrollbar">
                     {filteredResults.map((variant) => (
                         <div
                             key={variant.id}
-                            className="p-3 border border-border rounded-[0.75rem] hover:border-primary/50 transition-colors"
+                            className={`bg-white border border-slate-100 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-200 flex flex-col ${variant.stock_quantity <= 0 ? 'opacity-60 grayscale' : ''
+                                }`}
                         >
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="flex-1">
-                                    <p className="font-medium text-slate-900">{variant.products.name}</p>
-                                    <p className="text-sm text-slate-600">{variant.sku}</p>
-                                    <div className="flex flex-wrap gap-1 mt-1">
-                                        {Object.entries(variant.attributes as Record<string, string>).map(
-                                            ([key, value]) => (
-                                                <Badge key={key} variant="secondary" className="text-xs">
-                                                    {key}: {value}
-                                                </Badge>
-                                            )
-                                        )}
-                                    </div>
-                                    <div className="flex items-center gap-3 mt-2">
-                                        <p className="text-sm font-semibold text-primary">
-                                            {formatCurrency(variant.list_price)}
-                                        </p>
-                                        <p className="text-xs text-slate-500">
-                                            Stock: {variant.stock_quantity}
-                                        </p>
-                                    </div>
+                            {/* Card Body */}
+                            <div className="p-4 flex-1">
+                                <h3 className="font-semibold text-slate-900 text-base mb-1 line-clamp-2">
+                                    {variant.products.name}
+                                </h3>
+                                <p className="text-xs text-slate-500 mb-2">{variant.sku}</p>
+
+                                {/* Attributes */}
+                                <div className="flex flex-wrap gap-1 mb-3">
+                                    {Object.entries(variant.attributes as Record<string, string>).map(
+                                        ([key, value]) => (
+                                            <Badge key={key} variant="secondary" className="text-xs bg-slate-50 text-slate-600 border-0">
+                                                {key}: {value}
+                                            </Badge>
+                                        )
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Card Footer */}
+                            <div className="px-4 py-3 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between">
+                                <div>
+                                    <p className="text-lg font-bold text-primary">
+                                        {formatCurrency(variant.list_price)}
+                                    </p>
+                                    <p className={`text-xs ${variant.stock_quantity <= 0 ? 'text-red-600 font-medium' : 'text-slate-500'}`}>
+                                        {variant.stock_quantity <= 0 ? 'Sin stock' : `Stock: ${variant.stock_quantity}`}
+                                    </p>
                                 </div>
                                 <Button
                                     size="sm"
                                     onClick={() => handleAddToCart(variant)}
                                     disabled={variant.stock_quantity <= 0}
+                                    className="rounded-full w-10 h-10 p-0 shadow-sm hover:shadow-md"
                                 >
-                                    <Plus className="w-4 h-4" />
+                                    <Plus className="w-5 h-5" />
                                 </Button>
                             </div>
                         </div>
@@ -155,8 +165,9 @@ export default function ProductSelector() {
             )}
 
             {!loading && filteredResults.length === 0 && search.length >= 2 && (
-                <div className="text-center py-8 text-sm text-slate-400">
-                    No se encontraron productos
+                <div className="text-center py-12 text-sm text-slate-400">
+                    <p className="text-lg mb-1">No se encontraron productos</p>
+                    <p>Intenta con otra búsqueda</p>
                 </div>
             )}
         </div>
