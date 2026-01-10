@@ -266,6 +266,38 @@ export default function ProductList({ onRefresh }: ProductListProps) {
         }
     }
 
+    // Delete specific attribute value (cascade delete variants with that value)
+    const handleDeleteAttributeValue = async (productId: string, attrName: string, valueToDelete: string) => {
+        if (!confirm(`¿Eliminar "${valueToDelete}"? Se borrarán todas las variantes con este valor.`)) return
+
+        try {
+            const product = products.find(p => p.id === productId)
+            if (!product?.variants) return
+
+            // Find variants that have this specific attribute value
+            const variantsToDelete = product.variants.filter((v: any) => {
+                return v.attributes?.[attrName] === valueToDelete
+            })
+
+            // Delete those variants from database
+            if (variantsToDelete.length > 0) {
+                const variantIds = variantsToDelete.map((v: any) => v.id)
+                const { error } = await supabase
+                    .from('product_variants')
+                    .delete()
+                    .in('id', variantIds)
+
+                if (error) throw error
+            }
+
+            toast.success(`Eliminadas ${variantsToDelete.length} variante(s) con ${attrName}: ${valueToDelete}`)
+            loadVariants(productId)
+        } catch (error) {
+            console.error('Error deleting attribute value:', error)
+            toast.error('Error al eliminar el valor del atributo')
+        }
+    }
+
     const handleSaveVariant = async (variantId: string) => {
         const edits = editedVariants[variantId]
         if (!edits) return
@@ -437,6 +469,7 @@ export default function ProductList({ onRefresh }: ProductListProps) {
                                                                 onEditVariant={(vid: any, field: any, val: any) => setEditedVariants(prev => ({ ...prev, [vid]: { ...prev[vid], [field]: val } }))}
                                                                 onSaveVariant={handleSaveVariant}
                                                                 onDeleteAttributeGroup={(attr: string) => setDeleteAttrState({ productId: product.id, attrName: attr })}
+                                                                onDeleteAttributeValue={(attrName: string, value: string) => handleDeleteAttributeValue(product.id, attrName, value)}
                                                                 onReload={() => loadVariants(product.id)}
                                                             />
                                                         ) : (
@@ -511,7 +544,7 @@ export default function ProductList({ onRefresh }: ProductListProps) {
 }
 
 // --- Subcomponente ManagementPanel ---
-function ManagementPanel({ product, showAdvanced, onToggleAdvanced, editedVariants, onEditVariant, onSaveVariant, onDeleteAttributeGroup, onReload }: any) {
+function ManagementPanel({ product, showAdvanced, onToggleAdvanced, editedVariants, onEditVariant, onSaveVariant, onDeleteAttributeGroup, onDeleteAttributeValue, onReload }: any) {
     const [basePrice, setBasePrice] = useState('')
 
     // Agrupación de atributos
@@ -544,7 +577,13 @@ function ManagementPanel({ product, showAdvanced, onToggleAdvanced, editedVarian
                                     <span className="font-medium text-sm capitalize">{key}:</span>
                                     <div className="flex gap-1 flex-wrap">
                                         {Array.from(vals as Set<string>).map(v => (
-                                            <Badge key={v} variant="secondary" className="text-xs">{v}</Badge>
+                                            <Badge key={v} variant="secondary" className="text-xs flex items-center gap-1">
+                                                {v}
+                                                <X
+                                                    className="w-3 h-3 ml-1 hover:text-red-500 cursor-pointer"
+                                                    onClick={() => onDeleteAttributeValue(key, v)}
+                                                />
+                                            </Badge>
                                         ))}
                                     </div>
                                 </div>
