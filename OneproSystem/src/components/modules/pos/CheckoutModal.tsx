@@ -190,33 +190,39 @@ export default function CheckoutModal({
             }
             console.log('Stock updated successfully')
 
-            // COMMENTED OUT: Payments table (may cause schema issues)
-            /*
-            const paymentRecords = payments.map((payment) => ({
-                order_id: order.id,
-                payment_method: payment.method,
-                amount: payment.amount,
-            }))
-            const { error: paymentsError } = await supabase.from('payments').insert(paymentRecords)
-            if (paymentsError) throw paymentsError
-            */
-
-            // COMMENTED OUT: Inventory movements (may cause schema issues)
-            /*
+            // Step 4: Record inventory movements for audit trail
+            console.log('Recording inventory movements...')
             for (const item of items) {
-                await supabase.from('inventory_movements').insert({
-                    variant_id: item.variant_id,
-                    movement_type: 'out',
-                    quantity: -item.quantity,
-                    reason: 'Sale',
-                    reference_type: 'order',
-                    reference_id: order.id,
-                    stock_before: variant.stock_quantity,
-                    stock_after: newStock,
-                    created_by: user.id,
-                })
+                const variant = await supabase
+                    .from('product_variants')
+                    .select('stock_quantity')
+                    .eq('id', item.variant_id)
+                    .single()
+
+                if (variant.data) {
+                    const stockBefore = variant.data.stock_quantity + item.quantity
+
+                    const { error: movementError } = await supabase
+                        .from('inventory_movements')
+                        .insert({
+                            variant_id: item.variant_id,
+                            movement_type: 'out',
+                            quantity: item.quantity,
+                            reason: 'Sale',
+                            reference_type: 'order',
+                            reference_id: order.id,
+                            stock_before: stockBefore,
+                            stock_after: variant.data.stock_quantity,
+                            created_by: user?.id || null,
+                        })
+
+                    if (movementError) {
+                        console.error('Movement record failed:', movementError)
+                        // Don't throw - allow order to complete even if audit fails
+                    }
+                }
             }
-            */
+            console.log('Inventory movements recorded')
 
             console.log('Checkout completed successfully!')
             toast.success('Venta realizada con éxito', {

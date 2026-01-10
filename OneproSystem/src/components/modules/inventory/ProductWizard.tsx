@@ -120,6 +120,7 @@ export default function ProductWizard({ open, onClose, onSuccess }: ProductWizar
         )
     }
 
+
     const generateVariants = () => {
         if (attributes.length === 0) {
             setVariants([
@@ -194,13 +195,41 @@ export default function ProductWizard({ open, onClose, onSuccess }: ProductWizar
                 cost_price: 0,
             }))
 
-            const { error: variantsError } = await supabase
+            const { data: variantsData, error: variantsError } = await supabase
                 .from('product_variants')
                 .insert(variantsToInsert)
+                .select() // Select the inserted data to get IDs
 
             if (variantsError) throw variantsError
 
-            // Success
+            toast.success('Producto creado con éxito')
+
+            // Record initial stock movements for variants with stock > 0
+            if (variantsData && variantsData.length > 0) {
+                const movementsToInsert = variantsData
+                    .filter((v: any) => v.stock_quantity > 0)
+                    .map((v: any) => ({
+                        variant_id: v.id,
+                        movement_type: 'in',
+                        quantity: v.stock_quantity,
+                        reason: 'Stock Inicial',
+                        stock_before: 0,
+                        stock_after: v.stock_quantity,
+                        created_by: null,
+                    }))
+
+                if (movementsToInsert.length > 0) {
+                    const { error: movementsError } = await supabase
+                        .from('inventory_movements')
+                        .insert(movementsToInsert)
+
+                    if (movementsError) {
+                        console.error('Error recording initial stock movements:', movementsError)
+                        // Don't throw - product is created, just log the error
+                    }
+                }
+            }
+
             onSuccess()
             resetWizard()
             onClose()
@@ -233,9 +262,9 @@ export default function ProductWizard({ open, onClose, onSuccess }: ProductWizar
                     {WIZARD_STEPS.map((step, index) => (
                         <div key={step} className="flex items-center flex-1">
                             <div
-                                className={`flex items-center justify-center w-8 h-8 rounded-full text-sm font-medium ${index <= currentStep
-                                    ? 'bg-primary text-white'
-                                    : 'bg-slate-200 text-slate-600'
+                                className={`flex items-center justify-center w-8 h-8 rounded-full text-xs font-medium ${index <= currentStep
+                                        ? 'bg-primary text-white'
+                                        : 'bg-slate-200 text-slate-600'
                                     }`}
                             >
                                 {index < currentStep ? <Check className="w-4 h-4" /> : index + 1}
@@ -296,7 +325,7 @@ export default function ProductWizard({ open, onClose, onSuccess }: ProductWizar
                     </div>
                 </div>
             </DialogContent>
-        </Dialog>
+        </Dialog >
     )
 }
 
@@ -405,12 +434,19 @@ function Step2Attributes({
                         {/* Values */}
                         <div className="flex flex-wrap gap-1 mb-2">
                             {attr.values.map((value) => (
-                                <Badge key={value} variant="secondary" className="gap-1">
+                                <Badge
+                                    key={value}
+                                    variant="secondary"
+                                    className="mr-1 mb-1 pr-1"
+                                >
                                     {value}
-                                    <X
-                                        className="w-3 h-3 cursor-pointer"
+                                    <button
+                                        type="button"
                                         onClick={() => onRemoveValue(attr.name, value)}
-                                    />
+                                        className="ml-1 hover:text-destructive transition-colors"
+                                    >
+                                        <X className="w-3 h-3" />
+                                    </button>
                                 </Badge>
                             ))}
                         </div>
@@ -455,68 +491,56 @@ function Step3GenerateVariants({
     onUpdateVariant: (index: number, field: keyof VariantData, value: any) => void
 }) {
     return (
-        <div className="space-y-4">
-            <p className="text-sm text-slate-600">
-                {variants.length} variantes generadas. Configura el precio y stock inicial.
+        <div className="space-y-3">
+            <p className="text-xs text-slate-500">
+                {variants.length} variantes generadas. Configura precio y stock.
             </p>
-
-            <div className="space-y-3 max-h-96 overflow-y-auto custom-scrollbar">
+            <div className="space-y-2 max-h-[60vh] overflow-y-auto custom-scrollbar pr-1">
                 {variants.map((variant, index) => (
-                    <div key={index} className="p-3 border border-border rounded-[0.75rem]">
-                        <div className="flex flex-wrap gap-1 mb-3">
+                    <div key={index} className="p-2 border border-border rounded-lg bg-slate-50/50">
+                        <div className="flex flex-wrap gap-1 mb-2">
                             {Object.entries(variant.attributes).map(([key, value]) => (
-                                <Badge key={key} variant="outline">
+                                <Badge key={key} variant="outline" className="text-[10px] px-1.5 py-0 bg-white">
                                     {key}: {value}
                                 </Badge>
                             ))}
                         </div>
-
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                             <div>
-                                <label className="text-xs text-slate-600">SKU</label>
+                                <label className="text-[10px] font-medium text-slate-500 uppercase tracking-wider">SKU</label>
                                 <Input
                                     value={variant.sku}
                                     onChange={(e) => onUpdateVariant(index, 'sku', e.target.value)}
-                                    className="h-9"
+                                    className="h-7 text-xs bg-white"
                                 />
                             </div>
-
                             <div>
-                                <label className="text-xs text-slate-600">Código de Barras</label>
+                                <label className="text-[10px] font-medium text-slate-500 uppercase tracking-wider">EAN/UPC</label>
                                 <Input
                                     value={variant.barcode || ''}
                                     onChange={(e) => onUpdateVariant(index, 'barcode', e.target.value)}
                                     placeholder="Opcional"
-                                    className="h-9"
+                                    className="h-7 text-xs bg-white"
                                 />
                             </div>
-
                             <div>
-                                <label className="text-xs text-slate-600">Precio de Lista *</label>
+                                <label className="text-[10px] font-medium text-slate-500 uppercase tracking-wider">Precio</label>
                                 <Input
                                     type="number"
-                                    step="100"
                                     min="0"
                                     value={variant.list_price}
-                                    onChange={(e) =>
-                                        onUpdateVariant(index, 'list_price', parseFloat(e.target.value) || 0)
-                                    }
-                                    onFocus={(e) => e.target.select()}
-                                    className="h-9"
+                                    onChange={(e) => onUpdateVariant(index, 'list_price', parseFloat(e.target.value) || 0)}
+                                    className="h-7 text-xs bg-white font-medium text-blue-600"
                                 />
                             </div>
-
                             <div>
-                                <label className="text-xs text-slate-600">Stock Inicial</label>
+                                <label className="text-[10px] font-medium text-slate-500 uppercase tracking-wider">Stock</label>
                                 <Input
                                     type="number"
                                     min="0"
                                     value={variant.stock_quantity}
-                                    onChange={(e) =>
-                                        onUpdateVariant(index, 'stock_quantity', parseInt(e.target.value) || 0)
-                                    }
-                                    onFocus={(e) => e.target.select()}
-                                    className="h-9"
+                                    onChange={(e) => onUpdateVariant(index, 'stock_quantity', parseInt(e.target.value) || 0)}
+                                    className="h-7 text-xs bg-white font-medium text-green-600"
                                 />
                             </div>
                         </div>

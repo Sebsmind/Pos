@@ -98,6 +98,7 @@ export default function StockControl() {
     const [editedStocks, setEditedStocks] = useState<Record<string, number>>({})
     const [pendingAdjustment, setPendingAdjustment] = useState<any>(null)
     const [selectedReason, setSelectedReason] = useState('')
+    const [movementTotals, setMovementTotals] = useState<Record<string, { in: number, out: number }>>({})
 
     useEffect(() => {
         loadMetadata()
@@ -151,8 +152,50 @@ export default function StockControl() {
             })
             setVariants(res)
             setTotalCount(count || 0)
+
+            // Fetch movement totals for displayed variants
+            if (res.length > 0) {
+                const variantIds = res.map((v: any) => v.id)
+                await loadMovementTotals(variantIds)
+            }
         }
         setLoading(false)
+    }
+
+    const loadMovementTotals = async (variantIds: string[]) => {
+        const { data } = await supabase
+            .from('inventory_movements')
+            .select('variant_id, quantity, movement_type')
+            .in('variant_id', variantIds)
+
+        if (data) {
+            const totals: Record<string, { in: number, out: number }> = {}
+
+            // Initialize all variants
+            variantIds.forEach(id => {
+                totals[id] = { in: 0, out: 0 }
+            })
+
+            // Aggregate movements - Trust movement_type, not quantity sign
+            data.forEach((movement: any) => {
+                if (!totals[movement.variant_id]) {
+                    totals[movement.variant_id] = { in: 0, out: 0 }
+                }
+
+                // Always use absolute value for summation to avoid sign errors
+                const qty = Math.abs(movement.quantity)
+
+                // Trust the type, not the sign
+                if (movement.movement_type === 'out') {
+                    totals[movement.variant_id].out += qty
+                } else {
+                    // 'in', 'adjustment' (positive), etc.
+                    totals[movement.variant_id].in += qty
+                }
+            })
+
+            setMovementTotals(totals)
+        }
     }
 
     const loadMovements = async () => {
@@ -180,7 +223,7 @@ export default function StockControl() {
         await supabase.from('inventory_movements').insert({
             variant_id: pendingAdjustment.variantId,
             movement_type: reason.type,
-            quantity: Math.abs(diff),
+            quantity: diff, // Preserve sign: positive for increase, negative for reduction
             reason: reason.label,
             stock_before: pendingAdjustment.oldStock,
             stock_after: pendingAdjustment.newStock
@@ -210,24 +253,24 @@ export default function StockControl() {
         <div className="flex h-[calc(100vh-12rem)] gap-4">
             {/* Sidebar Filters */}
             <motion.div initial={false} animate={{ width: sidebarCollapsed ? 60 : 280 }} className="border border-border rounded-[0.75rem] bg-white overflow-hidden flex flex-col shrink-0">
-                <div className="p-4 border-b border-border flex items-center justify-between">
+                <div className="p-3 border-b border-border flex items-center justify-between">
                     {!sidebarCollapsed && <h3 className="font-semibold text-sm">Filtros</h3>}
-                    <Button variant="ghost" size="icon" onClick={() => setSidebarCollapsed(!sidebarCollapsed)} className="h-8 w-8">
+                    <Button variant="ghost" size="icon" onClick={() => setSidebarCollapsed(!sidebarCollapsed)} className="h-7 w-7">
                         {sidebarCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
                     </Button>
                 </div>
                 {!sidebarCollapsed && (
-                    <div className="p-4 overflow-y-auto flex-1 space-y-4">
-                        <Button variant="outline" size="sm" onClick={() => setFilters({ categories: [], attributes: {} })} className="w-full">Limpiar</Button>
+                    <div className="p-3 overflow-y-auto flex-1 space-y-3">
+                        <Button variant="outline" size="sm" onClick={() => setFilters({ categories: [], attributes: {} })} className="w-full h-7 text-xs">Limpiar</Button>
                         <Accordion type="multiple" defaultValue={['cats']}>
                             <AccordionItem value="cats">
-                                <AccordionTrigger className="text-sm">Categorías</AccordionTrigger>
+                                <AccordionTrigger className="text-xs">Categorías</AccordionTrigger>
                                 <AccordionContent>
-                                    <div className="space-y-2">
+                                    <div className="space-y-1.5">
                                         {availableCategories.map(c => (
                                             <div key={c} className="flex items-center gap-2">
                                                 <Checkbox checked={filters.categories.includes(c)} onCheckedChange={() => setFilters(prev => ({ ...prev, categories: prev.categories.includes(c) ? prev.categories.filter(x => x !== c) : [...prev.categories, c] }))} />
-                                                <span className="text-sm">{c}</span>
+                                                <span className="text-xs">{c}</span>
                                             </div>
                                         ))}
                                     </div>
@@ -235,9 +278,9 @@ export default function StockControl() {
                             </AccordionItem>
                             {Object.entries(availableAttributes).map(([key, vals]) => (
                                 <AccordionItem key={key} value={key}>
-                                    <AccordionTrigger className="text-sm capitalize">{key}</AccordionTrigger>
+                                    <AccordionTrigger className="text-xs capitalize">{key}</AccordionTrigger>
                                     <AccordionContent>
-                                        <div className="space-y-2">
+                                        <div className="space-y-1.5">
                                             {vals.map(val => (
                                                 <div key={val} className="flex items-center gap-2">
                                                     <Checkbox
@@ -248,7 +291,7 @@ export default function StockControl() {
                                                             return { ...prev, attributes: { ...prev.attributes, [key]: updated } }
                                                         })}
                                                     />
-                                                    <span className="text-sm">{val}</span>
+                                                    <span className="text-xs">{val}</span>
                                                 </div>
                                             ))}
                                         </div>
@@ -262,11 +305,11 @@ export default function StockControl() {
 
             {/* Main Panel */}
             <div className="flex-1 border border-border rounded-[0.75rem] bg-white overflow-hidden flex flex-col">
-                <div className="p-4 border-b border-border flex justify-between items-center bg-white">
-                    <h2 className="text-lg font-semibold">Control de Stock</h2>
+                <div className="p-3 border-b border-border flex justify-between items-center bg-white">
+                    <h2 className="text-base font-semibold">Control de Stock</h2>
                     <div className="flex gap-2">
-                        <Button variant="outline" size="sm" onClick={handleExportExcel}><Download className="w-4 h-4 mr-2" /> Exportar</Button>
-                        <Button variant="outline" size="sm"><Upload className="w-4 h-4 mr-2" /> Importar</Button>
+                        <Button variant="outline" size="sm" onClick={handleExportExcel} className="h-7 text-xs"><Download className="w-3.5 h-3.5 mr-1.5" /> Exportar</Button>
+                        <Button variant="outline" size="sm" className="h-7 text-xs"><Upload className="w-3.5 h-3.5 mr-1.5" /> Importar</Button>
                     </div>
                 </div>
 
@@ -281,45 +324,53 @@ export default function StockControl() {
 
                     {/* LIVE TAB */}
                     <TabsContent value="live" className="flex-1 flex-col min-h-0 overflow-hidden m-0 data-[state=active]:flex">
-                        <div className="p-4 border-b border-border bg-white shrink-0">
+                        <div className="p-3 border-b border-border bg-white shrink-0">
                             <div className="relative">
                                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                                <Input placeholder="Buscar SKU..." className="pl-10" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
+                                <Input placeholder="Buscar SKU..." className="pl-10 h-8 text-xs" value={searchQuery} onChange={e => setSearchQuery(e.target.value)} />
                             </div>
                         </div>
 
-                        <div className="flex-1 overflow-auto bg-slate-50/30 p-4">
+                        <div className="flex-1 overflow-auto bg-slate-50/30 p-3">
                             <div className="border border-border rounded-lg bg-white overflow-hidden shadow-sm">
-                                <table className="w-full text-sm text-left">
+                                <table className="w-full text-xs text-left">
                                     <thead className="bg-slate-50 border-b border-border">
                                         <tr>
-                                            <th className="px-4 py-3 font-medium text-slate-500">SKU</th>
-                                            <th className="px-4 py-3 font-medium text-slate-500">Producto</th>
-                                            <th className="px-4 py-3 font-medium text-slate-500">Variante</th>
-                                            <th className="px-4 py-3 font-medium text-slate-500 text-right">Stock</th>
-                                            <th className="px-4 py-3 font-medium text-slate-500"></th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500">SKU</th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500">Producto</th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500">Variante</th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500 text-right">Entradas</th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500 text-right">Salidas</th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500 text-right">Stock</th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500"></th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-border">
                                         {variants.map(v => (
                                             <tr key={v.id} className="hover:bg-slate-50 transition-colors">
-                                                <td className="px-4 py-3 font-medium text-slate-700">{v.sku}</td>
-                                                <td className="px-4 py-3">{v.products.name}</td>
-                                                <td className="px-4 py-3">
-                                                    <div className="flex gap-1 flex-wrap">{Object.entries(v.attributes).map(([k, val]: any) => <Badge key={k} variant="secondary" className="text-[10px] font-normal">{val}</Badge>)}</div>
+                                                <td className="px-3 py-1.5 font-medium text-slate-700">{v.sku}</td>
+                                                <td className="px-3 py-1.5">{v.products.name}</td>
+                                                <td className="px-3 py-1.5">
+                                                    <div className="flex gap-1 flex-wrap">{Object.entries(v.attributes).map(([k, val]: any) => <Badge key={k} variant="secondary" className="text-[10px] font-normal px-1.5 py-0">{val}</Badge>)}</div>
                                                 </td>
-                                                <td className="px-4 py-3 text-right">
+                                                <td className="px-3 py-1.5 text-right">
+                                                    <span className="text-green-600 font-medium">+{movementTotals[v.id]?.in || 0}</span>
+                                                </td>
+                                                <td className="px-3 py-1.5 text-right">
+                                                    <span className="text-red-600 font-medium">-{movementTotals[v.id]?.out || 0}</span>
+                                                </td>
+                                                <td className="px-3 py-1.5 text-right">
                                                     <Input
                                                         type="number"
-                                                        className="h-8 w-24 text-right ml-auto"
+                                                        className="h-7 w-20 text-right ml-auto font-bold text-blue-600 text-xs"
                                                         value={editedStocks[v.id] ?? v.stock_quantity}
                                                         onChange={e => setEditedStocks(prev => ({ ...prev, [v.id]: Number(e.target.value) }))}
                                                     />
                                                 </td>
-                                                <td className="px-4 py-3 text-center">
+                                                <td className="px-3 py-1.5 text-center">
                                                     {editedStocks[v.id] !== undefined && (
-                                                        <Button size="icon" variant="ghost" className="h-8 w-8 text-green-600 hover:text-green-700 hover:bg-green-50" onClick={() => setPendingAdjustment({ variantId: v.id, oldStock: v.stock_quantity, newStock: editedStocks[v.id] })}>
-                                                            <Save className="w-4 h-4" />
+                                                        <Button size="icon" variant="ghost" className="h-7 w-7 text-green-600 hover:text-green-700 hover:bg-green-50" onClick={() => setPendingAdjustment({ variantId: v.id, oldStock: v.stock_quantity, newStock: editedStocks[v.id] })}>
+                                                            <Save className="w-3.5 h-3.5" />
                                                         </Button>
                                                     )}
                                                 </td>
@@ -334,34 +385,36 @@ export default function StockControl() {
 
                     {/* AUDIT TAB */}
                     <TabsContent value="audit" className="flex-1 flex-col min-h-0 overflow-hidden m-0 data-[state=active]:flex">
-                        <div className="p-4 flex gap-4 border-b border-border bg-white shrink-0 items-center">
-                            <span className="text-sm font-medium text-slate-600">Filtrar por fecha:</span>
-                            <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="w-auto" />
-                            <span className="text-slate-400">a</span>
-                            <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="w-auto" />
+                        <div className="p-3 border-b border-border bg-white shrink-0 flex gap-2">
+                            <Input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} className="h-7 text-xs" />
+                            <Input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} className="h-7 text-xs" />
                         </div>
-                        <div className="flex-1 overflow-auto bg-slate-50/30 p-4">
+                        <div className="flex-1 overflow-auto bg-slate-50/30 p-3">
                             <div className="border border-border rounded-lg bg-white overflow-hidden shadow-sm">
-                                <table className="w-full text-sm text-left">
+                                <table className="w-full text-xs text-left">
                                     <thead className="bg-slate-50 border-b border-border">
                                         <tr>
-                                            <th className="px-4 py-3 font-medium text-slate-500">Fecha</th>
-                                            <th className="px-4 py-3 font-medium text-slate-500">Producto</th>
-                                            <th className="px-4 py-3 font-medium text-slate-500">Razón</th>
-                                            <th className="px-4 py-3 font-medium text-slate-500 text-right">Entrada</th>
-                                            <th className="px-4 py-3 font-medium text-slate-500 text-right">Salida</th>
-                                            <th className="px-4 py-3 font-medium text-slate-500 text-right">Saldo</th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500">Fecha</th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500">Tipo</th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500">Razón</th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500">SKU</th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500">Producto</th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500 text-right">Cantidad</th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500 text-right">Antes</th>
+                                            <th className="px-3 py-2 font-semibold text-slate-500 text-right">Después</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-border">
                                         {movements.map(m => (
                                             <tr key={m.id} className="hover:bg-slate-50">
-                                                <td className="px-4 py-3">{new Date(m.created_at).toLocaleDateString()}</td>
-                                                <td className="px-4 py-3 font-medium text-slate-700">{(m.product_variants as any)?.sku}</td>
-                                                <td className="px-4 py-3">{m.reason}</td>
-                                                <td className="px-4 py-3 text-right font-medium text-emerald-600">{m.movement_type === 'in' ? `+${m.quantity}` : '-'}</td>
-                                                <td className="px-4 py-3 text-right font-medium text-rose-600">{m.movement_type === 'out' ? `-${m.quantity}` : '-'}</td>
-                                                <td className="px-4 py-3 text-right font-semibold text-slate-700">{m.stock_after}</td>
+                                                <td className="px-3 py-1.5 text-slate-600">{new Date(m.created_at).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                                                <td className="px-3 py-1.5"><Badge variant={m.movement_type === 'in' ? 'default' : 'destructive'} className="text-[10px]">{m.movement_type}</Badge></td>
+                                                <td className="px-3 py-1.5">{m.reason}</td>
+                                                <td className="px-3 py-1.5 font-medium">{(m.product_variants as any)?.sku || 'N/A'}</td>
+                                                <td className="px-3 py-1.5">{(m.product_variants as any)?.products?.name || 'N/A'}</td>
+                                                <td className="px-3 py-1.5 text-right font-medium">{m.quantity > 0 ? `+${m.quantity}` : m.quantity}</td>
+                                                <td className="px-3 py-1.5 text-right">{m.stock_before}</td>
+                                                <td className="px-3 py-1.5 text-right">{m.stock_after}</td>
                                             </tr>
                                         ))}
                                     </tbody>

@@ -141,14 +141,9 @@ export default function ProductList({ onRefresh }: ProductListProps) {
         setLoading(true)
         let query = supabase
             .from('products')
-            .select(`*, variants:product_variants(count)`, { count: 'exact' })
+            .select(`*, variants:product_variants(*)`, { count: 'exact' }) // Changed to fetch all variant data for client-side filtering
             .eq('is_active', true)
             .order('created_at', { ascending: false })
-
-        // Filtro Categoria
-        if (filters.categories.length > 0) {
-            query = query.in('category', filters.categories)
-        }
 
         // Paginacion
         const limit = pageSize === 1000 ? 1000 : pageSize
@@ -160,11 +155,32 @@ export default function ProductList({ onRefresh }: ProductListProps) {
         if (!error && data) {
             let processed = data.map((p: any) => ({
                 ...p,
-                variant_count: p.variants?.[0]?.count || 0,
-                variants: undefined
+                variant_count: p.variants?.length || 0,
+                variants: p.variants || []  // Keep variants for filtering
             }))
 
-            // Filtro Buscador (Cliente)
+            // Apply category filters client-side
+            if (filters.categories.length > 0) {
+                processed = processed.filter(p =>
+                    filters.categories.includes(p.category || '')
+                )
+            }
+
+            // Apply attribute filters client-side
+            if (Object.keys(filters.attributes).length > 0) {
+                processed = processed.filter(product => {
+                    // Check if any variant matches ALL selected attribute filters
+                    return product.variants?.some((variant: any) => {
+                        return Object.entries(filters.attributes).every(([attrName, selectedValues]) => {
+                            if (selectedValues.length === 0) return true
+                            const variantAttrValue = variant.attributes?.[attrName]
+                            return variantAttrValue && selectedValues.includes(variantAttrValue)
+                        })
+                    }) || false
+                })
+            }
+
+            // Apply search filter client-side
             if (searchQuery.trim()) {
                 const q = searchQuery.toLowerCase()
                 processed = processed.filter((p) =>
@@ -173,6 +189,7 @@ export default function ProductList({ onRefresh }: ProductListProps) {
                     (p.category && p.category.toLowerCase().includes(q))
                 )
             }
+
             setProducts(processed)
             setTotalCount(count || 0)
         }
@@ -296,16 +313,16 @@ export default function ProductList({ onRefresh }: ProductListProps) {
 
                     <div className="flex-1 overflow-y-auto">
                         {!sidebarCollapsed && (
-                            <div className="p-4 space-y-4">
-                                <Button variant="outline" size="sm" onClick={() => setFilters({ categories: [], attributes: {} })} className="w-full">
+                            <div className="p-3 space-y-3">
+                                <Button variant="outline" size="sm" onClick={() => setFilters({ categories: [], attributes: {} })} className="w-full h-7 text-xs">
                                     Limpiar Filtros
                                 </Button>
 
                                 <Accordion type="multiple" defaultValue={['categories']}>
                                     <AccordionItem value="categories">
-                                        <AccordionTrigger className="text-sm">Categorías</AccordionTrigger>
+                                        <AccordionTrigger className="text-xs">Categorías</AccordionTrigger>
                                         <AccordionContent>
-                                            <div className="space-y-2">
+                                            <div className="space-y-1.5">
                                                 {availableCategories.map(cat => (
                                                     <div key={cat} className="flex items-center space-x-2">
                                                         <Checkbox
@@ -321,7 +338,7 @@ export default function ProductList({ onRefresh }: ProductListProps) {
                                                                 setPage(0)
                                                             }}
                                                         />
-                                                        <label htmlFor={`c-${cat}`} className="text-sm cursor-pointer">{cat}</label>
+                                                        <label htmlFor={`c-${cat}`} className="text-xs cursor-pointer">{cat}</label>
                                                     </div>
                                                 ))}
                                             </div>
@@ -330,16 +347,16 @@ export default function ProductList({ onRefresh }: ProductListProps) {
 
                                     {Object.entries(availableAttributes).map(([key, vals]) => (
                                         <AccordionItem key={key} value={key}>
-                                            <AccordionTrigger className="text-sm capitalize">{key}</AccordionTrigger>
+                                            <AccordionTrigger className="text-xs capitalize">{key}</AccordionTrigger>
                                             <AccordionContent>
-                                                <div className="space-y-2">
+                                                <div className="space-y-1.5">
                                                     {vals.map(val => (
                                                         <div key={val} className="flex items-center space-x-2">
                                                             <Checkbox
                                                                 id={`a-${key}-${val}`}
                                                             // Lógica de filtrado de atributos (pendiente de implementar en query real, visual por ahora)
                                                             />
-                                                            <label htmlFor={`a-${key}-${val}`} className="text-sm cursor-pointer">{val}</label>
+                                                            <label htmlFor={`a-${key}-${val}`} className="text-xs cursor-pointer">{val}</label>
                                                         </div>
                                                     ))}
                                                 </div>
@@ -361,7 +378,7 @@ export default function ProductList({ onRefresh }: ProductListProps) {
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                             <Input
                                 placeholder="Buscar por código, nombre..."
-                                className="pl-10"
+                                className="pl-10 h-8 text-xs"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                             />
@@ -378,52 +395,52 @@ export default function ProductList({ onRefresh }: ProductListProps) {
                                 <p>No se encontraron productos</p>
                             </div>
                         ) : (
-                            <table className="w-full text-sm text-left">
-                                <thead className="bg-slate-50 border-b border-border sticky top-0 z-10 text-xs uppercase text-slate-500 font-medium">
+                            <table className="w-full text-xs text-left">
+                                <thead className="bg-slate-50 border-b border-border sticky top-0 z-10 text-xs uppercase text-slate-500 font-semibold tracking-wider">
                                     <tr>
-                                        <th className="px-4 py-3 w-10"></th>
-                                        <th className="px-4 py-3">Código</th>
-                                        <th className="px-4 py-3">Nombre</th>
-                                        <th className="px-4 py-3">Categoría</th>
-                                        <th className="px-4 py-3">Variantes</th>
-                                        <th className="px-4 py-3 text-center">Acciones</th>
+                                        <th className="px-3 py-2 w-10"></th>
+                                        <th className="px-3 py-2">Código</th>
+                                        <th className="px-3 py-2">Nombre</th>
+                                        <th className="px-3 py-2">Categoría</th>
+                                        <th className="px-3 py-2">Variantes</th>
+                                        <th className="px-3 py-2 text-center">Acciones</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-border bg-white">
                                     {products.map(product => (
                                         <Fragment key={product.id}>
                                             <tr className="hover:bg-slate-50 transition-colors">
-                                                <td className="px-4 py-3">
-                                                    <button onClick={() => toggleExpand(product.id)} className="p-1 hover:bg-slate-200 rounded">
-                                                        {expandedProducts.has(product.id) ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                                                <td className="px-3 py-1.5">
+                                                    <button onClick={() => toggleExpand(product.id)} className="p-0.5 hover:bg-slate-200 rounded">
+                                                        {expandedProducts.has(product.id) ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                                                     </button>
                                                 </td>
-                                                <td className="px-4 py-3 font-medium text-slate-700">{product.code}</td>
-                                                <td className="px-4 py-3">{product.name}</td>
-                                                <td className="px-4 py-3"><Badge variant="outline">{product.category}</Badge></td>
-                                                <td className="px-4 py-3 text-slate-500">{product.variant_count} SKUs</td>
-                                                <td className="px-4 py-3 text-center">
-                                                    <Button variant="ghost" size="icon" className="h-8 w-8 text-slate-400 hover:text-red-600" onClick={() => setDeleteProductId(product.id)}>
-                                                        <Trash2 className="w-4 h-4" />
+                                                <td className="px-3 py-1.5 font-medium text-slate-700">{product.code}</td>
+                                                <td className="px-3 py-1.5">{product.name}</td>
+                                                <td className="px-3 py-1.5"><Badge variant="outline" className="text-[10px] px-1.5 py-0">{product.category}</Badge></td>
+                                                <td className="px-3 py-1.5 text-slate-500">{product.variant_count} SKUs</td>
+                                                <td className="px-3 py-1.5 text-center">
+                                                    <Button variant="ghost" size="icon" className="h-7 w-7 text-slate-400 hover:text-red-600" onClick={() => setDeleteProductId(product.id)}>
+                                                        <Trash2 className="w-3.5 h-3.5" />
                                                     </Button>
                                                 </td>
                                             </tr>
                                             {expandedProducts.has(product.id) && (
                                                 <tr>
-                                                    <td colSpan={6} className="bg-slate-50 p-4 border-b border-border shadow-inner">
+                                                    <td colSpan={6} className="bg-slate-50 p-3 border-b border-border shadow-inner">
                                                         {product.variants ? (
                                                             <ManagementPanel
                                                                 product={product}
                                                                 showAdvanced={showAdvanced[product.id] || false}
                                                                 onToggleAdvanced={() => setShowAdvanced(prev => ({ ...prev, [product.id]: !prev[product.id] }))}
                                                                 editedVariants={editedVariants}
-                                                                onEditVariant={(vid, field, val) => setEditedVariants(prev => ({ ...prev, [vid]: { ...prev[vid], [field]: val } }))}
+                                                                onEditVariant={(vid: any, field: any, val: any) => setEditedVariants(prev => ({ ...prev, [vid]: { ...prev[vid], [field]: val } }))}
                                                                 onSaveVariant={handleSaveVariant}
                                                                 onDeleteAttributeGroup={(attr: string) => setDeleteAttrState({ productId: product.id, attrName: attr })}
                                                                 onReload={() => loadVariants(product.id)}
                                                             />
                                                         ) : (
-                                                            <div className="text-center py-4 text-slate-400">Cargando variantes...</div>
+                                                            <div className="text-center py-3 text-slate-400 text-xs">Cargando variantes...</div>
                                                         )}
                                                     </td>
                                                 </tr>
