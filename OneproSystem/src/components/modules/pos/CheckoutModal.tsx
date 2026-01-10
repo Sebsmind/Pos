@@ -88,10 +88,10 @@ export default function CheckoutModal({
             remaining: cartTotal - getPaymentTotal()
         })
 
-        // Relaxed validation - removed storeId check (not in MVP schema)
-        if (!clientId || !user) {
-            toast.error('Faltan datos requeridos para procesar la venta')
-            console.log('Validation failed:', { clientId, user: !!user })
+        // Validation - Only require client (dev mode: allow anonymous users)
+        if (!clientId) {
+            toast.error('Debes seleccionar un cliente')
+            console.log('Validation failed:', { clientId })
             return
         }
 
@@ -114,16 +114,18 @@ export default function CheckoutModal({
         setLoading(true)
 
         try {
-            // Step 1: Create order (SIMPLIFIED - only essential fields)
+            // Step 1: Create order - FIXED schema alignment
             console.log('Creating order...')
             const { data: order, error: orderError } = await supabase
                 .from('orders')
                 .insert({
                     client_id: clientId,
-                    total_amount: cartTotal,
-                    status: 'completed',
+                    total: cartTotal,
+                    subtotal: cartTotal, // Using total as proxy
+                    tax_amount: 0,
+                    discount_amount: 0,
+                    status: 'Creado',
                     notes: orderNotes || null,
-                    // Removed: store_id, seller_id - may not exist in schema
                 } as any)
                 .select()
                 .single()
@@ -134,15 +136,17 @@ export default function CheckoutModal({
             }
             console.log('Order created:', order.id)
 
-            // Step 2: Create order items with design_id
+            // Step 2: Create order items - FIXED schema alignment
             console.log('Creating order items...')
             const orderItems = items.map((item) => ({
                 order_id: order.id,
                 variant_id: item.variant_id,
                 quantity: item.quantity,
-                unit_price: item.final_price,
-                subtotal: item.line_total,
-                design_id: item.design_id || null, // Save design reference
+                list_price: item.list_price,
+                discount_percent: item.discount_percent,
+                final_price: item.final_price,
+                line_total: item.line_total,
+                design_id: item.design_id || null,
             }))
 
             const { error: itemsError } = await supabase

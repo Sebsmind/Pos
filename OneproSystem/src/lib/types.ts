@@ -169,6 +169,40 @@ export interface Payment {
     created_at: string
 }
 
+// Production Module - Extended Order with Joins
+export interface ProductionOrder {
+    id: string
+    order_number: string
+    client_id: string
+    client_name: string
+    client_address?: string
+    client_phone?: string
+    current_status_id?: string
+    current_status_label?: string
+    current_status_color?: string
+    status: string // Legacy field
+    total: number
+    notes?: string
+    created_at: string
+    items: ProductionOrderItem[]
+}
+
+export interface ProductionOrderItem {
+    id: string
+    order_id: string
+    variant_id: string
+    variant_sku: string
+    product_name: string
+    variant_attributes: Record<string, string>
+    design_id?: string
+    design_name?: string
+    design_code?: string
+    design_image_url?: string
+    quantity: number
+    final_price: number
+    line_total: number
+}
+
 export interface ProductionTask {
     id: string
     order_item_id: string
