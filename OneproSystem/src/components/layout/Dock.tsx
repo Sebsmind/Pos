@@ -79,17 +79,17 @@ export default function Dock() {
                     className={cn(
                         'relative flex flex-col items-center justify-center gap-0.5 transition-all duration-200',
                         isCenter
-                            ? 'w-16 h-16 rounded-2xl -mt-12 ring-[6px] ring-white/80 shadow-xl shadow-primary/40 z-50'
-                            : 'w-12 h-12 rounded-xl',
+                            ? 'w-20 h-20 rounded-2xl -mt-16 ring-[6px] ring-white/80 shadow-xl shadow-primary/40 z-50'
+                            : 'w-16 h-16 rounded-xl',
                         isActive
                             ? 'bg-primary text-white shadow-lg shadow-primary/30'
                             : 'text-slate-600 hover:bg-white/50'
                     )}
                 >
-                    <Icon className={isCenter ? 'w-6 h-6' : 'w-5 h-5'} />
+                    <Icon className={isCenter ? 'w-7 h-7' : 'w-5 h-5'} />
                     <span className={cn(
-                        "font-medium leading-none mt-0.5",
-                        isCenter ? "text-[9px]" : "text-[9px]"
+                        "font-medium leading-none mt-0.5 w-full text-center whitespace-nowrap",
+                        isCenter ? "text-[10px]" : "text-[10px]"
                     )}>
                         {item.label}
                     </span>
@@ -155,11 +155,11 @@ export default function Dock() {
                     backdropFilter: isDockHovered ? 'blur(16px)' : 'blur(2px)',
                 }}
                 className={cn(
-                    "rounded-2xl px-6 py-2 shadow-2xl border border-white/40 transition-colors duration-300",
+                    "rounded-2xl px-8 py-2 shadow-2xl border border-white/40 transition-colors duration-300",
                     isDockHovered ? "bg-white/70" : "bg-white/40"
                 )}
             >
-                <div className="flex items-end gap-1">
+                <div className="flex items-end gap-4">
                     {/* Left satellite items (3) */}
                     {leftItems.map((item) => renderDockItem(item, false))}
 
