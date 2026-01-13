@@ -1,13 +1,18 @@
-import { useState, useEffect } from 'react'
-import { Search, Plus } from 'lucide-react'
+import { useState, useEffect, useMemo } from 'react'
+import { Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { Input } from '@/components/ui/Input'
-import { Button } from '@/components/ui/Button'
-import { Badge } from '@/components/ui/Badge'
 import { supabase } from '@/lib/supabase'
 import { useCartStore } from '@/store/cartStore'
 import type { ProductVariant, Product } from '@/lib/types'
-import { formatCurrency } from '@/lib/utils'
+import POSProductCard from './POSProductCard'
+
+interface GroupedProduct {
+    id: string
+    name: string
+    code: string
+    variants: (ProductVariant & { products: Product })[]
+}
 
 export default function ProductSelector() {
     const [search, setSearch] = useState('')
@@ -70,6 +75,26 @@ export default function ProductSelector() {
         setFilteredResults(filtered)
     }
 
+    // Group variants by product
+    const groupedProducts = useMemo(() => {
+        const groups: Record<string, GroupedProduct> = {}
+
+        filteredResults.forEach((variant) => {
+            const productId = variant.products.id
+            if (!groups[productId]) {
+                groups[productId] = {
+                    id: productId,
+                    name: variant.products.name,
+                    code: variant.products.code,
+                    variants: []
+                }
+            }
+            groups[productId].variants.push(variant)
+        })
+
+        return Object.values(groups)
+    }, [filteredResults])
+
     const handleAddToCart = (variant: ProductVariant & { products: Product }) => {
         addItem({
             variant_id: variant.id,
@@ -112,59 +137,20 @@ export default function ProductSelector() {
             )}
 
 
-            {/* Results */}
-            {!loading && filteredResults.length > 0 && (
+            {/* Results - Grouped Products */}
+            {!loading && groupedProducts.length > 0 && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[600px] overflow-y-auto custom-scrollbar">
-                    {filteredResults.map((variant) => (
-                        <div
-                            key={variant.id}
-                            className={`bg-white border border-slate-100 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all duration-200 flex flex-col ${variant.stock_quantity <= 0 ? 'opacity-60 grayscale' : ''
-                                }`}
-                        >
-                            {/* Card Body */}
-                            <div className="p-4 flex-1">
-                                <h3 className="font-semibold text-slate-900 text-base mb-1 line-clamp-2">
-                                    {variant.products.name}
-                                </h3>
-                                <p className="text-xs text-slate-500 mb-2">{variant.sku}</p>
-
-                                {/* Attributes */}
-                                <div className="flex flex-wrap gap-1 mb-3">
-                                    {Object.entries(variant.attributes as Record<string, string>).map(
-                                        ([key, value]) => (
-                                            <Badge key={key} variant="secondary" className="text-xs bg-slate-50 text-slate-600 border-0">
-                                                {key}: {value}
-                                            </Badge>
-                                        )
-                                    )}
-                                </div>
-                            </div>
-
-                            {/* Card Footer */}
-                            <div className="px-4 py-3 bg-slate-50/50 border-t border-slate-100 flex items-center justify-between">
-                                <div>
-                                    <p className="text-lg font-bold text-primary">
-                                        {formatCurrency(variant.list_price)}
-                                    </p>
-                                    <p className={`text-xs ${variant.stock_quantity <= 0 ? 'text-red-600 font-medium' : 'text-slate-500'}`}>
-                                        {variant.stock_quantity <= 0 ? 'Sin stock' : `Stock: ${variant.stock_quantity}`}
-                                    </p>
-                                </div>
-                                <Button
-                                    size="sm"
-                                    onClick={() => handleAddToCart(variant)}
-                                    disabled={variant.stock_quantity <= 0}
-                                    className="rounded-full w-10 h-10 p-0 shadow-sm hover:shadow-md"
-                                >
-                                    <Plus className="w-5 h-5" />
-                                </Button>
-                            </div>
-                        </div>
+                    {groupedProducts.map((product) => (
+                        <POSProductCard
+                            key={product.id}
+                            product={product}
+                            onAddToCart={handleAddToCart}
+                        />
                     ))}
                 </div>
             )}
 
-            {!loading && filteredResults.length === 0 && search.length >= 2 && (
+            {!loading && groupedProducts.length === 0 && search.length >= 2 && (
                 <div className="text-center py-12 text-sm text-slate-400">
                     <p className="text-lg mb-1">No se encontraron productos</p>
                     <p>Intenta con otra búsqueda</p>

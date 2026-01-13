@@ -22,7 +22,7 @@ export default function ClientSelector({ selectedClient, onClientSelect }: Clien
         email: '',
         city: '',
         address: '',
-        document_id: '',
+        document_number: '',
     })
 
     const handleSearch = async (query: string) => {
@@ -58,7 +58,7 @@ export default function ClientSelector({ selectedClient, onClientSelect }: Clien
                     email: newClient.email || null,
                     city: newClient.city || null,
                     address: newClient.address || null,
-                    document_id: newClient.document_id || null,
+                    document_number: newClient.document_number || null,
                 } as any) // Cast to any for schema flexibility
                 .select()
                 .single()
@@ -71,7 +71,7 @@ export default function ClientSelector({ selectedClient, onClientSelect }: Clien
                 })
                 onClientSelect(data)
                 setShowCreateDialog(false)
-                setNewClient({ name: '', phone: '', email: '', city: '', address: '', document_id: '' })
+                setNewClient({ name: '', phone: '', email: '', city: '', address: '', document_number: '' })
                 setSearch('')
                 setResults([])
             }
@@ -194,8 +194,8 @@ export default function ClientSelector({ selectedClient, onClientSelect }: Clien
                         <div>
                             <label className="text-sm font-medium text-slate-700">Documento (CC/NIT)</label>
                             <Input
-                                value={newClient.document_id}
-                                onChange={(e) => setNewClient({ ...newClient, document_id: e.target.value })}
+                                value={newClient.document_number}
+                                onChange={(e) => setNewClient({ ...newClient, document_number: e.target.value })}
                                 placeholder="Número de documento"
                             />
                         </div>
