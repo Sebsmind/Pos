@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { X, ChevronRight, AlertCircle } from 'lucide-react'
+import { X, ChevronRight, AlertCircle, Image as ImageIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import {
     Dialog,
@@ -16,6 +16,7 @@ import { supabase } from '@/lib/supabase'
 import { useAuthStore } from '@/store/authStore'
 import { formatCurrency, formatDate } from '@/lib/utils'
 import type { ProductionOrder, GlobalVar } from '@/lib/types'
+import DesignSelector from '@/components/modules/inventory/DesignSelector'
 
 interface ProductionDetailModalProps {
     open: boolean
@@ -36,6 +37,8 @@ export default function ProductionDetailModal({
     const [selectedStatusId, setSelectedStatusId] = useState(order.current_status_id || '')
     const [statusNotes, setStatusNotes] = useState('')
     const [saving, setSaving] = useState(false)
+    const [editingItemId, setEditingItemId] = useState<string | null>(null)
+    const [updatingDesign, setUpdatingDesign] = useState(false)
 
     // Find current status index
     const currentStatusIndex = statuses.findIndex(s => s.id === order.current_status_id)
@@ -46,6 +49,31 @@ export default function ProductionDetailModal({
     const availableStatuses = currentStatusIndex === -1
         ? statuses
         : statuses.filter((_, idx) => idx >= currentStatusIndex)
+
+    const handleDesignUpdate = async (designId: string) => {
+        if (!editingItemId) return
+
+        setUpdatingDesign(true)
+        try {
+            const { error } = await supabase
+                .from('order_items')
+                .update({ design_id: designId })
+                .eq('id', editingItemId)
+
+            if (error) throw error
+
+            toast.success('Diseño asignado correctamente')
+            setEditingItemId(null)
+            onOrderUpdated() // Refresh order data
+        } catch (error: any) {
+            console.error('Error updating design:', error)
+            toast.error('Error al asignar diseño', {
+                description: error.message
+            })
+        } finally {
+            setUpdatingDesign(false)
+        }
+    }
 
     const handleSave = async () => {
         if (!selectedStatusId) {
@@ -183,6 +211,19 @@ export default function ProductionDetailModal({
                                             <p className="text-lg font-bold text-primary">{formatCurrency(item.line_total)}</p>
                                         </div>
                                     </div>
+
+                                    {/* Design Selection Button */}
+                                    <div className="mt-3 flex justify-end">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() => setEditingItemId(item.id)}
+                                            className="h-8 text-xs"
+                                        >
+                                            <ImageIcon className="w-3 h-3 mr-1" />
+                                            {item.design_id ? 'Cambiar Diseño' : 'Seleccionar Diseño'}
+                                        </Button>
+                                    </div>
                                 </div>
                             ))}
                         </div>
@@ -276,6 +317,21 @@ export default function ProductionDetailModal({
                     </Button>
                 </DialogFooter>
             </DialogContent>
+
+            {/* Design Selector Dialog */}
+            <Dialog open={!!editingItemId} onOpenChange={() => setEditingItemId(null)}>
+                <DialogContent className="max-w-3xl">
+                    <DialogHeader>
+                        <DialogTitle>Seleccionar Diseño</DialogTitle>
+                    </DialogHeader>
+                    {editingItemId && (
+                        <DesignSelector
+                            onSelect={handleDesignUpdate}
+                            onCancel={() => setEditingItemId(null)}
+                        />
+                    )}
+                </DialogContent>
+            </Dialog>
         </Dialog>
     )
 }
