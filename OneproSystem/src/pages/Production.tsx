@@ -188,8 +188,106 @@ export default function ProductionPage() {
         setShowDetailModal(true)
     }
 
-    const handleOrderUpdated = () => {
-        loadOrders()
+    const handleOrderUpdated = async () => {
+        // 1. Refresh the main grid
+        await loadOrders()
+
+        // 2. Refresh the modal data explicitly if it's open
+        if (selectedOrder) {
+            try {
+                // Fetch the fresh order with all relations
+                const { data: orderData, error: orderError } = await supabase
+                    .from('orders')
+                    .select(`
+                        id,
+                        order_number,
+                        client_id,
+                        current_status_id,
+                        status,
+                        total,
+                        notes,
+                        created_at,
+                        clients (
+                            name,
+                            address,
+                            phone
+                        )
+                    `)
+                    .eq('id', selectedOrder.id)
+                    .single()
+
+                if (orderError) throw orderError
+
+                // Fetch statuses for mapping
+                const { data: statusesData } = await supabase
+                    .from('global_vars')
+                    .select('id, label, value')
+                    .eq('category', 'order_statuses')
+
+                const statusMap = new Map(statusesData?.map(s => [s.id, s]) || [])
+
+                // Fetch order items with design_assets
+                const { data: items } = await supabase
+                    .from('order_items')
+                    .select(`
+                        id,
+                        order_id,
+                        variant_id,
+                        design_id,
+                        quantity,
+                        final_price,
+                        line_total,
+                        product_variants (
+                            sku,
+                            attributes,
+                            products (
+                                name
+                            )
+                        ),
+                        design_assets (
+                            name,
+                            code,
+                            image_url
+                        )
+                    `)
+                    .eq('order_id', selectedOrder.id)
+
+                const currentStatus = orderData.current_status_id
+                    ? statusMap.get(orderData.current_status_id)
+                    : null
+
+                // Build the fresh order object matching ProductionOrder structure
+                const freshOrder: ProductionOrder = {
+                    ...orderData,
+                    client_name: (orderData.clients as any)?.name || 'Cliente Desconocido',
+                    client_address: (orderData.clients as any)?.address,
+                    client_phone: (orderData.clients as any)?.phone,
+                    current_status_label: currentStatus?.label || 'Creado',
+                    current_status_color: currentStatus?.value?.color || '#gray',
+                    items: (items || []).map((item: any) => ({
+                        id: item.id,
+                        order_id: item.order_id,
+                        variant_id: item.variant_id,
+                        variant_sku: item.product_variants?.sku || '',
+                        product_name: item.product_variants?.products?.name || 'Producto',
+                        variant_attributes: item.product_variants?.attributes || {},
+                        design_id: item.design_id,
+                        design_name: item.design_assets?.name,
+                        design_code: item.design_assets?.code,
+                        design_image_url: item.design_assets?.image_url,
+                        quantity: item.quantity,
+                        final_price: item.final_price,
+                        line_total: item.line_total,
+                    })),
+                }
+
+                // Force the modal to re-render with fresh data
+                setSelectedOrder(freshOrder)
+            } catch (error) {
+                console.error('Error refreshing order details:', error)
+                // Silent failure - the main grid is still refreshed
+            }
+        }
     }
 
     return (
@@ -243,8 +341,8 @@ export default function ProductionPage() {
                                                 setShowDatePopover(false)
                                             }}
                                             className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${dateFilterType === 'all'
-                                                    ? 'bg-primary text-white'
-                                                    : 'hover:bg-slate-100'
+                                                ? 'bg-primary text-white'
+                                                : 'hover:bg-slate-100'
                                                 }`}
                                         >
                                             Todas las fechas
@@ -255,8 +353,8 @@ export default function ProductionPage() {
                                                 setShowDatePopover(false)
                                             }}
                                             className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${dateFilterType === 'today'
-                                                    ? 'bg-primary text-white'
-                                                    : 'hover:bg-slate-100'
+                                                ? 'bg-primary text-white'
+                                                : 'hover:bg-slate-100'
                                                 }`}
                                         >
                                             Hoy
@@ -267,8 +365,8 @@ export default function ProductionPage() {
                                                 setShowDatePopover(false)
                                             }}
                                             className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${dateFilterType === '7'
-                                                    ? 'bg-primary text-white'
-                                                    : 'hover:bg-slate-100'
+                                                ? 'bg-primary text-white'
+                                                : 'hover:bg-slate-100'
                                                 }`}
                                         >
                                             Últimos 7 días
@@ -279,8 +377,8 @@ export default function ProductionPage() {
                                                 setShowDatePopover(false)
                                             }}
                                             className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${dateFilterType === '30'
-                                                    ? 'bg-primary text-white'
-                                                    : 'hover:bg-slate-100'
+                                                ? 'bg-primary text-white'
+                                                : 'hover:bg-slate-100'
                                                 }`}
                                         >
                                             Últimos 30 días
