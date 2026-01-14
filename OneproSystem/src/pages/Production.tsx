@@ -41,7 +41,11 @@ export default function ProductionPage() {
                 .order('sort_order')
 
             if (error) throw error
-            setStatuses(data || [])
+
+            // Filter to only production statuses (sort_order <= 5)
+            // This prevents dispatch-only statuses from appearing in Production
+            const productionStatuses = (data || []).filter((s: GlobalVar) => s.sort_order <= 5)
+            setStatuses(productionStatuses)
         } catch (error) {
             console.error('Error loading statuses:', error)
             toast.error('Error al cargar estados')
@@ -303,13 +307,39 @@ export default function ProductionPage() {
                     <p className="text-slate-600">Gestión de órdenes y workflow de producción</p>
                 </div>
 
+                {/* Stats Summary */}
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                    <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+                        <p className="text-sm text-slate-600 mb-1">Total Órdenes</p>
+                        <p className="text-2xl font-bold text-slate-900">{filteredOrders.length}</p>
+                    </div>
+                    <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+                        <p className="text-sm text-slate-600 mb-1">En Producción</p>
+                        <p className="text-2xl font-bold text-blue-600">
+                            {filteredOrders.filter(o => o.current_status_label?.includes('Producción')).length}
+                        </p>
+                    </div>
+                    <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+                        <p className="text-sm text-slate-600 mb-1">Listos</p>
+                        <p className="text-2xl font-bold text-green-600">
+                            {filteredOrders.filter(o => o.current_status_label?.includes('Listo')).length}
+                        </p>
+                    </div>
+                    <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+                        <p className="text-sm text-slate-600 mb-1">Valor Total</p>
+                        <p className="text-2xl font-bold text-primary">
+                            {formatCurrency(filteredOrders.reduce((sum, o) => sum + o.total, 0))}
+                        </p>
+                    </div>
+                </div>
+
                 {/* Filters */}
-                <div className="flex items-center gap-4 mb-6">
-                    <div className="relative flex-1 max-w-md">
+                <div className="flex flex-wrap items-center gap-3 mb-6">
+                    {/* Search */}
+                    <div className="relative flex-1 min-w-[250px]">
                         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                         <Input
-                            type="text"
-                            placeholder="Buscar por orden o cliente..."
+                            placeholder="Buscar por número de orden o cliente..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             className="pl-10"

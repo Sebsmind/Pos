@@ -19,7 +19,7 @@ export default function OrderTimeline({ statuses, currentStatusId }: OrderTimeli
     const activeIndex = currentIndex >= 0 ? currentIndex : -1
 
     return (
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap max-w-full">
             {statuses.map((status, index) => {
                 const Icon = statusIcons[status.label] || FileText
                 const isActive = index <= activeIndex
@@ -30,8 +30,8 @@ export default function OrderTimeline({ statuses, currentStatusId }: OrderTimeli
                         {/* Step Icon */}
                         <div
                             className={`relative flex items-center justify-center w-8 h-8 rounded-full transition-all duration-200 ${isActive
-                                    ? 'bg-primary text-white shadow-md'
-                                    : 'bg-slate-200 text-slate-400'
+                                ? 'bg-primary text-white shadow-md'
+                                : 'bg-slate-200 text-slate-400'
                                 }`}
                         >
                             <Icon className="w-4 h-4" />
@@ -40,9 +40,9 @@ export default function OrderTimeline({ statuses, currentStatusId }: OrderTimeli
                         {/* Connecting Line */}
                         {!isLast && (
                             <div
-                                className={`h-0.5 w-8 md:w-12 transition-all duration-200 ${isActive && index < activeIndex
-                                        ? 'bg-primary'
-                                        : 'bg-slate-200'
+                                className={`h-0.5 w-4 md:w-8 transition-all duration-200 ${isActive && index < activeIndex
+                                    ? 'bg-primary'
+                                    : 'bg-slate-200'
                                     }`}
                             />
                         )}
