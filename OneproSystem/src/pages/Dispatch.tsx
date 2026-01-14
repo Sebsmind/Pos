@@ -153,9 +153,11 @@ export default function DispatchPage() {
             )
 
             setOrders(ordersWithItems)
+            return ordersWithItems
         } catch (error) {
             console.error('Error loading orders:', error)
             toast.error('Error al cargar órdenes')
+            return []
         } finally {
             setLoading(false)
         }
@@ -167,11 +169,13 @@ export default function DispatchPage() {
     }
 
     const handleOrderUpdated = async () => {
-        await loadOrders()
+        // Refresh both statuses and orders to ensure UI is fully in sync
+        await loadStatuses()
+        const freshOrders = await loadOrders()
 
         // Refresh selected order if modal is open
-        if (selectedOrder) {
-            const refreshedOrder = orders.find(o => o.id === selectedOrder.id)
+        if (selectedOrder && freshOrders) {
+            const refreshedOrder = freshOrders.find(o => o.id === selectedOrder.id)
             if (refreshedOrder) {
                 setSelectedOrder(refreshedOrder)
             }
@@ -287,8 +291,8 @@ export default function DispatchPage() {
                                             setShowDatePopover(false)
                                         }}
                                         className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${dateFilterType === 'all'
-                                                ? 'bg-primary text-white'
-                                                : 'hover:bg-slate-100'
+                                            ? 'bg-primary text-white'
+                                            : 'hover:bg-slate-100'
                                             }`}
                                     >
                                         Todas las fechas
@@ -299,8 +303,8 @@ export default function DispatchPage() {
                                             setShowDatePopover(false)
                                         }}
                                         className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${dateFilterType === 'today'
-                                                ? 'bg-primary text-white'
-                                                : 'hover:bg-slate-100'
+                                            ? 'bg-primary text-white'
+                                            : 'hover:bg-slate-100'
                                             }`}
                                     >
                                         Hoy
@@ -311,8 +315,8 @@ export default function DispatchPage() {
                                             setShowDatePopover(false)
                                         }}
                                         className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${dateFilterType === '7'
-                                                ? 'bg-primary text-white'
-                                                : 'hover:bg-slate-100'
+                                            ? 'bg-primary text-white'
+                                            : 'hover:bg-slate-100'
                                             }`}
                                     >
                                         Últimos 7 días
@@ -323,8 +327,8 @@ export default function DispatchPage() {
                                             setShowDatePopover(false)
                                         }}
                                         className={`w-full text-left px-3 py-2 rounded-md text-sm transition-colors ${dateFilterType === '30'
-                                                ? 'bg-primary text-white'
-                                                : 'hover:bg-slate-100'
+                                            ? 'bg-primary text-white'
+                                            : 'hover:bg-slate-100'
                                             }`}
                                     >
                                         Últimos 30 días
@@ -510,6 +514,7 @@ export default function DispatchPage() {
                         setSelectedOrder(null)
                     }}
                     order={selectedOrder}
+                    statuses={statuses}
                     onOrderUpdated={handleOrderUpdated}
                 />
             )}

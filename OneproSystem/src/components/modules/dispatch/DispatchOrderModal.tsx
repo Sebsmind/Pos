@@ -1,5 +1,5 @@
 import { useState, useRef } from 'react'
-import { X, Printer, Package } from 'lucide-react'
+import { Printer } from 'lucide-react'
 import { toast } from 'sonner'
 import { useReactToPrint } from 'react-to-print'
 import {
@@ -14,14 +14,15 @@ import { Badge } from '@/components/ui/Badge'
 import { Input } from '@/components/ui/Input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/Select'
 import { supabase } from '@/lib/supabase'
-import { formatCurrency, formatDate } from '@/lib/utils'
+import { formatCurrency } from '@/lib/utils'
 import type { ProductionOrder, GlobalVar } from '@/lib/types'
-import RemissionPrintFormat from './RemissionPrintFormat'
+import RemissionPrintFormat from './RemissionPrintFormat.tsx'
 
 interface DispatchOrderModalProps {
     open: boolean
     onClose: () => void
     order: ProductionOrder
+    statuses: GlobalVar[]
     onOrderUpdated: () => void
 }
 
@@ -38,6 +39,7 @@ export default function DispatchOrderModal({
     open,
     onClose,
     order,
+    statuses,
     onOrderUpdated,
 }: DispatchOrderModalProps) {
     const printRef = useRef<HTMLDivElement>(null)
@@ -63,9 +65,31 @@ export default function DispatchOrderModal({
     const handleSave = async () => {
         setSaving(true)
         try {
+            // Find the matching global status based on dispatch status
+            let currentStatusId = order.current_status_id
+
+            // Map dispatch_status to current_status_id
+            const statusMapping: Record<string, string> = {
+                'pending': 'Listo para Despacho',
+                'packing': 'En Despacho',
+                'packed': 'Empacado',
+                'dispatched': 'Despachado',
+                'in_transit': 'Despachado',
+                'delivered': 'Entregado',
+            }
+
+            const targetLabel = statusMapping[dispatchStatus]
+            if (targetLabel) {
+                const matchingStatus = statuses.find(s => s.label === targetLabel)
+                if (matchingStatus) {
+                    currentStatusId = matchingStatus.id
+                }
+            }
+
             const { error } = await supabase
                 .from('orders')
                 .update({
+                    current_status_id: currentStatusId,
                     dispatch_status: dispatchStatus,
                     carrier: carrier || null,
                     tracking_number: trackingNumber || null,
