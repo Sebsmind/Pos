@@ -185,6 +185,14 @@ export interface ProductionOrder {
     notes?: string
     created_at: string
     items: ProductionOrderItem[]
+    // Dispatch fields
+    packages_count?: number
+    carrier?: string
+    tracking_number?: string
+    freight_cost?: number
+    dispatch_status?: string
+    dispatched_at?: string
+    received_at?: string
 }
 
 export interface ProductionOrderItem {
