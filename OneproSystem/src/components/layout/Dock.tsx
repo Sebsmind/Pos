@@ -16,7 +16,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-// Perfect 3x3 symmetry around center POS button
+// Navigation items
 const leftItems = [
     { id: 'home', icon: Home, label: 'Inicio', path: '/' },
     {
@@ -46,7 +46,6 @@ export default function Dock() {
     const navigate = useNavigate()
     const location = useLocation()
     const [hoveredItem, setHoveredItem] = useState<string | null>(null)
-    const [isDockHovered, setIsDockHovered] = useState(false)
 
     // Don't show dock on home page
     if (location.pathname === '/') {
@@ -70,26 +69,26 @@ export default function Dock() {
         return (
             <div key={item.id} className="relative">
                 <motion.button
-                    whileHover={{ scale: 1.1, y: -4 }}
+                    whileHover={{ scale: 1.1, y: -5 }}
                     whileTap={{ scale: 0.95 }}
-                    transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                    transition={{ type: "spring", stiffness: 400, damping: 25 }}
                     onMouseEnter={() => setHoveredItem(item.id)}
                     onMouseLeave={() => setHoveredItem(null)}
                     onClick={() => handleItemClick(item)}
                     className={cn(
-                        'relative flex flex-col items-center justify-center gap-0.5 transition-all duration-200',
+                        'flex flex-col items-center justify-center gap-1 rounded-2xl transition-colors',
                         isCenter
-                            ? 'w-20 h-20 rounded-2xl -mt-16 ring-[6px] ring-white/80 shadow-xl shadow-primary/40 z-50'
-                            : 'w-16 h-16 rounded-xl',
+                            ? 'w-16 h-16'
+                            : 'w-14 h-14',
                         isActive
-                            ? 'bg-primary text-white shadow-lg shadow-primary/30'
-                            : 'text-slate-600 hover:bg-white/50'
+                            ? 'bg-primary text-white'
+                            : 'text-slate-500 hover:bg-slate-100'
                     )}
                 >
-                    <Icon className={isCenter ? 'w-7 h-7' : 'w-5 h-5'} />
+                    <Icon className={isCenter ? 'w-5 h-5' : 'w-4 h-4'} />
                     <span className={cn(
-                        "font-medium leading-none mt-0.5 w-full text-center whitespace-nowrap",
-                        isCenter ? "text-[10px]" : "text-[10px]"
+                        "font-medium leading-none text-[10px]",
+                        isActive ? 'text-white' : 'text-slate-600'
                     )}>
                         {item.label}
                     </span>
@@ -140,36 +139,23 @@ export default function Dock() {
             initial={{ y: 100, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ type: "spring", stiffness: 400, damping: 30 }}
-            className="fixed bottom-4 left-0 right-0 mx-auto w-fit z-50"
-            onMouseEnter={() => setIsDockHovered(true)}
-            onMouseLeave={() => setIsDockHovered(false)}
+            className="fixed bottom-0 left-0 right-0 z-50 w-full"
         >
-            <motion.div
-                animate={{
-                    opacity: isDockHovered ? 1 : 0.4,
-                    scale: isDockHovered ? 1 : 0.9,
-                    y: isDockHovered ? 0 : 20,
-                }}
-                transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                style={{
-                    backdropFilter: isDockHovered ? 'blur(16px)' : 'blur(2px)',
-                }}
-                className={cn(
-                    "rounded-2xl px-8 py-2 shadow-2xl border border-white/40 transition-colors duration-300",
-                    isDockHovered ? "bg-white/70" : "bg-white/40"
-                )}
+            <div
+                className="bg-white/95 backdrop-blur-xl border-t border-white/20 py-1"
+                style={{ boxShadow: '0 -4px 10px rgba(0, 0, 0, 0.05)' }}
             >
-                <div className="flex items-end gap-4">
+                <div className="flex items-center justify-evenly max-w-4xl mx-auto">
                     {/* Left satellite items (3) */}
                     {leftItems.map((item) => renderDockItem(item, false))}
 
-                    {/* Center hero POS button - pops dramatically out of the dock */}
+                    {/* Center POS button - integrated inline */}
                     {renderDockItem(centerItem, true)}
 
                     {/* Right satellite items (3) */}
                     {rightItems.map((item) => renderDockItem(item, false))}
                 </div>
-            </motion.div>
+            </div>
         </motion.div>
     )
 }

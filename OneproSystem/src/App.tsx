@@ -14,19 +14,22 @@ function App() {
     return (
         <BrowserRouter>
             <div className="relative min-h-screen">
-                <Routes>
-                    <Route path="/" element={<Launchpad />} />
-                    <Route path="/pos" element={<POSPage />} />
-                    <Route path="/inventory" element={<InventoryPage />} />
-                    <Route path="/assets" element={<AssetsPage />} />
-                    <Route path="/production" element={<ProductionPage />} />
-                    <Route path="/dispatch" element={<DispatchPage />} />
-                    <Route path="/dashboard" element={<DashboardPage />} />
-                    <Route path="/reports" element={<ReportsPage />} />
-                    <Route path="/settings" element={<SettingsPage />} />
-                </Routes>
+                {/* Main content wrapper with bottom padding for fixed dock */}
+                <div className="pb-32">
+                    <Routes>
+                        <Route path="/" element={<Launchpad />} />
+                        <Route path="/pos" element={<POSPage />} />
+                        <Route path="/inventory" element={<InventoryPage />} />
+                        <Route path="/assets" element={<AssetsPage />} />
+                        <Route path="/production" element={<ProductionPage />} />
+                        <Route path="/dispatch" element={<DispatchPage />} />
+                        <Route path="/dashboard" element={<DashboardPage />} />
+                        <Route path="/reports" element={<ReportsPage />} />
+                        <Route path="/settings" element={<SettingsPage />} />
+                    </Routes>
+                </div>
 
-                {/* Floating Dock Navigation */}
+                {/* Fixed Bottom Navigation */}
                 <Dock />
             </div>
         </BrowserRouter>

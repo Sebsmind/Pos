@@ -139,7 +139,7 @@ export default function ProductSelector() {
 
             {/* Results - Grouped Products */}
             {!loading && groupedProducts.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[600px] overflow-y-auto custom-scrollbar">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[600px] overflow-y-auto custom-scrollbar">
                     {groupedProducts.map((product) => (
                         <POSProductCard
                             key={product.id}
