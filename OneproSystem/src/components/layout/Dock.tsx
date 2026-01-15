@@ -79,7 +79,7 @@ export default function Dock() {
                         'flex flex-col items-center justify-center gap-1 rounded-2xl transition-colors',
                         isCenter
                             ? 'w-16 h-16'
-                            : 'w-14 h-14',
+                            : 'w-16 h-16',
                         isActive
                             ? 'bg-primary text-white'
                             : 'text-slate-500 hover:bg-slate-100'
