@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/Input'
 import { Button } from '@/components/ui/Button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/Dialog'
 import { supabase } from '@/lib/supabase'
+import { useAuthStore } from '@/store/authStore'
 import type { Client } from '@/lib/types'
 
 interface ClientSelectorProps {
@@ -49,10 +50,18 @@ export default function ClientSelector({ selectedClient, onClientSelect }: Clien
             return
         }
 
+        // Get company_id from auth store
+        const profile = useAuthStore.getState().profile
+        if (!profile?.company_id) {
+            toast.error('Sesión inválida. Por favor, inicia sesión nuevamente.')
+            return
+        }
+
         try {
             const { data, error } = await supabase
                 .from('clients')
                 .insert({
+                    company_id: profile.company_id,
                     name: newClient.name,
                     phone: newClient.phone || null,
                     email: newClient.email || null,

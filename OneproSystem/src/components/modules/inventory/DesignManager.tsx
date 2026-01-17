@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/Input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/Dialog'
 import { Badge } from '@/components/ui/Badge'
 import { supabase } from '@/lib/supabase'
+import { useAuthStore } from '@/store/authStore'
 import { formatDate } from '@/lib/utils'
 
 interface Design {
@@ -116,6 +117,14 @@ export default function DesignManager() {
 
         setUploading(true)
 
+        // Get company_id from profile
+        const profile = useAuthStore.getState().profile
+        if (!profile?.company_id) {
+            toast.error('Sesión inválida. Por favor, inicia sesión nuevamente.')
+            setUploading(false)
+            return
+        }
+
         try {
             let imageUrl = null
 
@@ -137,6 +146,7 @@ export default function DesignManager() {
             const { data, error } = await supabase
                 .from('design_assets')
                 .insert({
+                    company_id: profile.company_id,
                     name: newDesign.name,
                     code: newDesign.code,
                     image_url: imageUrl,

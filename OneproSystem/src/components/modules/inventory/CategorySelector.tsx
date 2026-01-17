@@ -30,6 +30,7 @@ import {
     SelectValue,
 } from '@/components/ui/Select'
 import { supabase } from '@/lib/supabase'
+import { useAuthStore } from '@/store/authStore'
 import { cn } from '@/lib/utils'
 
 interface Category {
@@ -78,9 +79,11 @@ export default function CategorySelector({ value, onChange }: CategorySelectorPr
         if (!newCategoryName.trim()) return
 
         try {
+            const profile = useAuthStore.getState().profile
             const { data, error } = await supabase
                 .from('categories')
                 .insert({
+                    company_id: profile?.company_id || null,
                     name: newCategoryName.trim(),
                     parent_id: isSubcategory && selectedParentId ? selectedParentId : null,
                 })

@@ -1,6 +1,7 @@
 // Database Types
 export interface Profile {
     id: string
+    company_id: string
     email: string
     full_name?: string
     phone?: string

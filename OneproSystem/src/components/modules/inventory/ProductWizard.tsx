@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/Badge'
 import { toast } from 'sonner'
 import CategorySelector from '@/components/modules/inventory/CategorySelector'
 import { supabase } from '@/lib/supabase'
+import { useAuthStore } from '@/store/authStore'
 
 interface ProductWizardProps {
     open: boolean
@@ -121,6 +122,7 @@ export default function ProductWizard({ open, onClose, onSuccess }: ProductWizar
     }
 
 
+
     const generateVariants = () => {
         if (attributes.length === 0) {
             setVariants([
@@ -151,8 +153,25 @@ export default function ProductWizard({ open, onClose, onSuccess }: ProductWizar
 
         generateCombinations(0, {})
 
+        // Generate unique batch identifier (4-digit random code)
+        const batchId = Math.floor(1000 + Math.random() * 9000).toString()
+
+        // Sanitize product name for SKU prefix
+        const sanitizePrefix = (name: string): string => {
+            // Remove special characters, keep only letters and spaces
+            const cleaned = name.replace(/[^a-zA-Z\s]/g, '')
+            // Split by spaces, take first 3 letters of first word, or first 3 letters overall
+            const words = cleaned.split(/\s+/).filter(Boolean)
+            if (words.length > 0) {
+                return words[0].substring(0, 3).toUpperCase()
+            }
+            return cleaned.substring(0, 3).toUpperCase() || 'PRD'
+        }
+
+        const prefix = sanitizePrefix(productData.name)
+
         const newVariants: VariantData[] = combinations.map((combo, idx) => ({
-            sku: `${productData.name.substring(0, 3).toUpperCase()}-${idx + 1}`,
+            sku: `${prefix}-${batchId}-${idx + 1}`,
             attributes: combo,
             list_price: 0,
             stock_quantity: 0,
@@ -170,11 +189,20 @@ export default function ProductWizard({ open, onClose, onSuccess }: ProductWizar
     const handleFinish = async () => {
         setLoading(true)
 
+        // Get company_id from profile
+        const profile = useAuthStore.getState().profile
+        if (!profile?.company_id) {
+            toast.error('Sesión inválida. Por favor, inicia sesión nuevamente.')
+            setLoading(false)
+            return
+        }
+
         try {
             // 1. Create product
             const { data: product, error: productError } = await supabase
                 .from('products')
                 .insert({
+                    company_id: profile.company_id,
                     name: productData.name,
                     description: productData.description,
                     category: productData.category,
@@ -186,6 +214,7 @@ export default function ProductWizard({ open, onClose, onSuccess }: ProductWizar
 
             // 2. Create variants
             const variantsToInsert = variants.map((v) => ({
+                company_id: profile.company_id,
                 product_id: product.id,
                 sku: v.sku,
                 barcode: v.barcode || null,
@@ -209,6 +238,7 @@ export default function ProductWizard({ open, onClose, onSuccess }: ProductWizar
                 const movementsToInsert = variantsData
                     .filter((v: any) => v.stock_quantity > 0)
                     .map((v: any) => ({
+                        company_id: profile.company_id,
                         variant_id: v.id,
                         movement_type: 'in',
                         quantity: v.stock_quantity,
@@ -263,8 +293,8 @@ export default function ProductWizard({ open, onClose, onSuccess }: ProductWizar
                         <div key={step} className="flex items-center flex-1">
                             <div
                                 className={`flex items-center justify-center w-8 h-8 rounded-full text-xs font-medium ${index <= currentStep
-                                        ? 'bg-primary text-white'
-                                        : 'bg-slate-200 text-slate-600'
+                                    ? 'bg-primary text-white'
+                                    : 'bg-slate-200 text-slate-600'
                                     }`}
                             >
                                 {index < currentStep ? <Check className="w-4 h-4" /> : index + 1}

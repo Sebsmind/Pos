@@ -111,6 +111,13 @@ export default function CheckoutModal({
             payments: payments.length
         })
 
+        // Get company_id from profile
+        const profile = useAuthStore.getState().profile
+        if (!profile?.company_id) {
+            toast.error('Sesión inválida. Por favor, inicia sesión nuevamente.')
+            return
+        }
+
         setLoading(true)
 
         try {
@@ -119,6 +126,7 @@ export default function CheckoutModal({
             const { data: order, error: orderError } = await supabase
                 .from('orders')
                 .insert({
+                    company_id: profile.company_id,
                     client_id: clientId,
                     total: cartTotal,
                     subtotal: cartTotal, // Using total as proxy
@@ -139,6 +147,7 @@ export default function CheckoutModal({
             // Step 2: Create order items - FIXED schema alignment
             console.log('Creating order items...')
             const orderItems = items.map((item) => ({
+                company_id: profile.company_id,
                 order_id: order.id,
                 variant_id: item.variant_id,
                 quantity: item.quantity,
@@ -205,6 +214,7 @@ export default function CheckoutModal({
                     const { error: movementError } = await supabase
                         .from('inventory_movements')
                         .insert({
+                            company_id: profile.company_id,
                             variant_id: item.variant_id,
                             movement_type: 'out',
                             quantity: item.quantity,

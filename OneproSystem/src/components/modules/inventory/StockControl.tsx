@@ -31,6 +31,7 @@ import {
     DialogTitle,
 } from '@/components/ui/Dialog'
 import { supabase } from '@/lib/supabase'
+import { useAuthStore } from '@/store/authStore'
 import * as XLSX from 'xlsx'
 
 // --- Interfaces ---
@@ -219,8 +220,10 @@ export default function StockControl() {
         const reason = reasons.find(r => r.code === selectedReason)
         const diff = pendingAdjustment.newStock - pendingAdjustment.oldStock
 
+        const profile = useAuthStore.getState().profile
         await supabase.from('product_variants').update({ stock_quantity: pendingAdjustment.newStock }).eq('id', pendingAdjustment.variantId)
         await supabase.from('inventory_movements').insert({
+            company_id: profile?.company_id || null,
             variant_id: pendingAdjustment.variantId,
             movement_type: reason.type,
             quantity: diff, // Preserve sign: positive for increase, negative for reduction

@@ -97,9 +97,11 @@ export default function ProductionDetailModal({
             if (orderError) throw orderError
 
             // Insert into status history
+            const profile = useAuthStore.getState().profile
             const { error: historyError } = await supabase
                 .from('order_status_history')
                 .insert({
+                    company_id: profile?.company_id || null,
                     order_id: order.id,
                     new_status_id: selectedStatusId,
                     changed_by: user?.id,
